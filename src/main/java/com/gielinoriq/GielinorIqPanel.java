@@ -28,6 +28,7 @@ final class GielinorIqPanel extends PluginPanel {
     private final JProgressBar progress=new JProgressBar(0,100);
     private final JButton saveButton=new JButton("Save goal"), cashButton=new JButton("Use bank cash");
     private Long account;
+    private boolean paused;
     private AccountData current;
     private String overviewText="",bankText="",skillsText="",planText="";
     GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal) { this(onGoal,(account,values)->{}); }
@@ -126,26 +127,31 @@ final class GielinorIqPanel extends PluginPanel {
     private void fieldsEnabled(boolean yes) {
         for(JTextField f:new JTextField[]{name,target,saved,rate}) f.setEnabled(yes);
         saveButton.setEnabled(yes); cashButton.setEnabled(yes && current!=null && current.bank!=null);
-        planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); advisors.setControls(yes);
+        planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); advisors.setControls(yes && current!=null);
     }
     void showOffline(String message) {
-        account=null; current=null; activeGoal=null; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message);
+        account=null; current=null; activeGoal=null; paused=false; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message);
         accountLabel.setText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message))); overviewText=bankText=skillsText=planText="";
         editFields(null); fieldsEnabled(false); goalView(null);
     }
     void pause(String message) {
-        current=null; focus.clear(message); fieldsEnabled(false);
-        status.setText(message);
+        paused=true; current=null;
+        accountLabel.setText(message); status.setText(" ");
+        overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message)));
+        overviewText=bankText=skillsText=planText="";
+        confirmed.setSelected(false); advisors.pause(message); focus.clear(message);
+        editFields(null); goalView(null); fieldsEnabled(false);
     }
     void goalRejected(long hash) {
         if(Objects.equals(account,hash)) goalSummary.setText("<html>Account unavailable. Try again after reconnecting.</html>");
     }
     void setAccount(long hash,Planner.Goal goal) { setAccount(hash,goal,Set.of()); }
     void setAccount(long hash,Planner.Goal goal,Set<String> selection) {
+        showOffline("Loading account data.");
         account=hash; current=null; activeGoal=goal; confirmations=Set.copyOf(selection); syncConfirmation(); focus.clear("Waiting for account data.");
         advisors.clear("Waiting for account data.");
-        editFields(goal); fieldsEnabled(true); goalView(goal);
+        paused=true; fieldsEnabled(false);
     }
     private void updateConditions() {
         Progression.Target t=(Progression.Target)planChoice.getSelectedItem();
@@ -166,7 +172,7 @@ final class GielinorIqPanel extends PluginPanel {
     }
     void goalSaved(long hash,Planner.Goal goal,String warning) {
         if(!Objects.equals(account,hash)) return;
-        activeGoal=goal; goalView(goal); refreshFocus();
+        activeGoal=goal; if(!paused) { goalView(goal); refreshFocus(); }
         if(!warning.isEmpty()) status.setText("<html>"+warning+"</html>");
     }
     private void goalView(Planner.Goal goal) {
@@ -177,8 +183,9 @@ final class GielinorIqPanel extends PluginPanel {
     }
     void render(long hash,AccountData data,String warning) {
         if(!Objects.equals(account,hash)) return;
+        if(paused) { paused=false; editFields(activeGoal); goalView(activeGoal); }
         current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus();
-        accountLabel.setText(data.name==null?"Logged in":data.name);
+        accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>");
         status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
         StringBuilder home=new StringBuilder(section("ACCOUNT OVERVIEW"))
             .append(metric("Total level",Planner.gp(data.totalLevel())))

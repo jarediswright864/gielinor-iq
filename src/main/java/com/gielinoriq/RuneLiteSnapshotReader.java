@@ -54,9 +54,14 @@ final class RuneLiteSnapshotReader {
         return new AccountData.Advisory(equipped,weapon,prices,updated);
     }
     boolean temporaryWorld() {
-        return client.getWorldType().stream().map(Enum::name).anyMatch(n -> n.contains("LEAGUE") ||
-            n.contains("DEADMAN") || n.contains("TOURNAMENT") || n.contains("BETA") ||
-            n.contains("SPEEDRUNNING") || n.contains("FRESH_START") || n.equals("SEASONAL") ||
-            n.equals("NOSAVE_MODE") || n.equals("PVP_ARENA") || n.equals("LAST_MAN_STANDING"));
+        // Fail closed on new or special world flags until their storage semantics are reviewed.
+        Set<WorldType> types=client.getWorldType();
+        if(types==null) return true;
+        Set<String> names=new HashSet<>();
+        for(WorldType type:types) names.add(type.name());
+        return !normalWorld(names);
+    }
+    static boolean normalWorld(Set<String> names) {
+        return names!=null && Set.of("MEMBERS","SKILL_TOTAL").containsAll(names);
     }
 }

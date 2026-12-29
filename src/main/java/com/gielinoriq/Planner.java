@@ -60,7 +60,12 @@ final class Planner {
     }
     static String gp(long amount) { return String.format(Locale.US, "%,d", amount); }
     static long parseGp(String raw) {
-        String value = raw.trim().replace(",", "").toLowerCase(Locale.ROOT);
+        if(raw==null || raw.length()>48) throw new IllegalArgumentException("Invalid GP amount");
+        String value = raw.trim().toLowerCase(Locale.ROOT);
+        // Bound parsing work and reject exponent notation, signs, malformed grouping and embedded whitespace.
+        if(!value.matches("(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\.[0-9]+)?[kmb]?"))
+            throw new IllegalArgumentException("Invalid GP amount");
+        value=value.replace(",", "");
         long multiplier = 1;
         if (value.endsWith("k") || value.endsWith("m") || value.endsWith("b")) {
             char suffix = value.charAt(value.length()-1);

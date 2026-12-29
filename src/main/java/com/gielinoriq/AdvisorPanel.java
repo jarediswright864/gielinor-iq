@@ -53,6 +53,13 @@ final class AdvisorPanel extends JPanel {
         gearText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
         economyText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
     }
+    void pause(String message) {
+        snapshot=null; setControls(false); lastGear=lastEconomy="";
+        // Clear bank-derived budget as well as the result panes; keep non-sensitive mode selections.
+        budget.setText("0");
+        gearText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
+        economyText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
+    }
     void setControls(boolean on) {
         enabled=on; style.setEnabled(on); recipe.setEnabled(on); members.setEnabled(on); self.setEnabled(on); batch.setEnabled(on); minutes.setEnabled(on && !self.isSelected());
         budget.setEnabled(on && !self.isSelected()); cash.setEnabled(on && !self.isSelected() && snapshot!=null && snapshot.bank!=null);

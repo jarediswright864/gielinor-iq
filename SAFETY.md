@@ -1,4 +1,4 @@
-# Safety-first release gate — Gielinor IQ v0.4.0
+# Safety-first release gate — Gielinor IQ v0.4.1
 Reviewed 2026-12-29
 
 ## Non-negotiable scope
@@ -43,6 +43,14 @@ there is uncertainty, omit it until the maintainers clarify the rules.
   data collection, persistence fields, external accounts, network calls or gameplay actions.
   The Focus view hides price/GP advice in self-sufficient mode and resets on account changes
   and logout. This is not dynamic encounter assistance or a content simulator.
+- **Pre-submission hardening:** account views are cleared on disconnect, new-account loading,
+  and unavailable snapshots; stale queued renders are dropped/coalesced. The world flag
+  allowlist permits only normal free/members/skill-total worlds, pausing on unknown flags.
+  Save requests are throttled and at most one regular write per account is in flight; final
+  dirty snapshots are serialized on account exit. Pending/failed persistence is indicated.
+  GP parsing and local profile validation reject malformed or excessively large values.
+  Maven Local and the optional game-launcher task/dependency were removed. No new game API
+  reads, gameplay functionality or data categories were added.
 - **Release integrity:** Java 11 bytecode; no additional plugin runtime libraries, no build
   output in source archive, no obfuscation, no generated code loading. Third-party Gradle
   wrapper distributed with checksum and attribution.
@@ -61,7 +69,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
 For later public submission, follow the current Plugin Hub template submission guidance,
 including AI-generation attribution in the pull request ("Generated-by: ChatGPT").
 Disclose limitations and implement any reviewer-requested changes rather than attempting
-to bypass rules. Public repository creation and PR submission are still pending.
+to bypass rules. Public source repository exists; official PR submission is still pending.
 
 ## Gate checklist
 - [x] Read published Jagex client rules and current RuneLite review and rejected-feature list.
@@ -70,7 +78,7 @@ to bypass rules. Public repository creation and PR submission are still pending.
 - [x] Pass core, sidebar, rooted storage and static source-regression checks.
 - [ ] Perform full Gradle build and dependency validation.
 - [ ] Independent source review and review of every future mechanic.
-- [ ] Publish a public repository after confirming author/maintainer identity and license.
+- [x] Publish public source repository (owner jarediswright864, BSD-2 license; maintainer attribution still subject to confirmation).
 - [ ] Submit to official Plugin Hub for review, including transparent AI attribution.
 - [ ] Handle review and CI findings; do not distribute outside Hub.
 - [ ] Only after official approval, consider manual, low-risk testing of the approved release.

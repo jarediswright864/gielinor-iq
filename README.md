@@ -1,4 +1,4 @@
-# Gielinor IQ — Safety-first companion preview / 0.4.0
+# Gielinor IQ — Safety-first companion preview / 0.4.1
 
 A local-first account intelligence plugin for Old School RuneScape on RuneLite.
 This is a **developer preview**, not a published Plugin Hub entry. It is not affiliated with Jagex or RuneLite.
@@ -16,7 +16,7 @@ This is a **developer preview**, not a published Plugin Hub entry. It is not aff
 - **Advice / Resources**: batch calculator for unstrung maple/yew longbows and ruby bracelets. Shows last-bank resource counts, missing materials, cached input opportunity cost, output value, gross margin before tax and estimated GP/hour using your own duration.
 - **Focus**: personalized checklist combining the four quest targets, one upcoming milestone per skill, observed and budget-filtered weapon options, banked resource quantities and saved savings goal. Filter by topic; preferences come from Advice. Quest and skill rankings use remaining known XP, not estimated time or optimal routes. Unknown quest XP is placed after known values.
 - **Self-sufficient mode**: manual session-only selector hides market estimates in Advice and Focus, prioritizing material quantities and observed ownership. Membership is also manually selected; this is not automatic Ironman detection.
-- **Storage**: account-specific files confined to RuneLite's plugin directory via its restricted Filepath API; serialized background IO and atomic replacement when supported. Known temporary world types are excluded. No external registration, subscription, own network requests, credentials, botting, game actions or input simulation.
+- **Storage**: account-specific files confined to RuneLite's plugin directory via its restricted Filepath API; serialized background IO and atomic replacement when supported. Only ordinary worlds with no special flags, or MEMBERS/SKILL_TOTAL flags, are tracked; new/unknown and special world flags pause tracking. No external registration, subscription, own network requests, credentials, botting, game actions or input simulation.
 
 ## Offline development checks (Windows)
 
@@ -34,7 +34,7 @@ No OSRS login is needed. Do not install or launch the unapproved build for live 
    Gradle downloads its official distribution and RuneLite build dependencies on the first run. IntelliJ IDEA Community can import the Gradle project.
    macOS/Linux: use `./gradlew clean check`.
 
-The tests use synthetic account snapshots and a headless Swing sidebar. They do not start the game, sign in, simulate game content or send game input. A developer launcher is retained for future maintainer-directed verification only, not recommended for an unapproved live account. Official Plugin Hub review is the intended distribution route.
+The tests use synthetic account snapshots and a headless Swing sidebar. They do not start the game, sign in, simulate game content or send game input. The development launcher and run task were removed in this preview to prevent accidental live testing. Official Plugin Hub review is the intended distribution route.
 
 ### Build reproducibility and troubleshooting
 
@@ -44,7 +44,7 @@ By default the project follows the Plugin Hub example's `latest.release`. To rep
 .\gradlew.bat -PruneLiteVersion=1.13.10 clean check
 ```
 
-If RuneLite updates, use the default latest version and rerun tests. The source targets Java 11 bytecode following the example-plugin build. Do not attempt a live login with an obsolete game client. If you encounter dependency errors, make sure the JDK is available, the network can reach Gradle and RuneLite's Maven repository, and that your Gradle JVM is set correctly.
+If RuneLite updates, use the default latest version and rerun tests. The source targets Java 11 bytecode following the example-plugin build; Maven Local is not used. GitHub Actions checks both the pinned API and the current release. Do not attempt a live login with an obsolete game client. If you encounter dependency errors, make sure the JDK is available, the network can reach Gradle and RuneLite's Maven repository, and that your Gradle JVM is set correctly.
 
 ## Privacy and local data
 
@@ -56,7 +56,7 @@ Files may contain item IDs/names, quantities, cached prices, level/XP values, ti
 
 To reset the plugin's data, close RuneLite and remove only the `gielinor-iq` directory under `plugin-data`. Back it up first if you want to restore it. A malformed or unsupported profile file is not overwritten automatically.
 
-Snapshot values are estimates, not guaranteed GE sale prices; untradable/unpriced items, carried gear, potion storage, group storage and other external containers are not counted. Goal amount and hourly rate are user estimates, not a live economy recommendation. Session XP restarts upon character login/logout or plugin restart. Skill snapshots represent the latest captured values only, not a historical XP ledger. Skill milestones are a starter rule set; quest, membership, task, gear, diary, location and other requirements may apply.
+Snapshot values are estimates, not guaranteed GE sale prices; untradable/unpriced items, carried gear, potion storage, group storage and other external containers are not counted. Goal amount and hourly rate are user estimates, not a live economy recommendation. Session XP restarts upon character login/logout or plugin restart. During connection pauses the sidebar clears sensitive account values; unsubmitted goal edits and the bank-derived advice budget reset. Background writes are throttled and the status shows pending or failed persistence. Skill snapshots represent the latest captured values only, not a historical XP ledger. Skill milestones are a starter rule set; quest, membership, task, gear, diary, location and other requirements may apply.
 
 ## Architecture
 

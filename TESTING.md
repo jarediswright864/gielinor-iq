@@ -1,4 +1,4 @@
-# v0.4.0 offline validation — 2026-12-29
+# Historical v0.4.0 offline validation — 2026-12-29
 
 No game client startup or login, no real player profile, no gameplay automation.
 
@@ -12,11 +12,17 @@ Actual results using Eclipse Compiler for Java 3.39 target Java 11 and official 
 | StorageCheck | Pass: actual RuneLite rooted storage in isolated temporary home; read/write, replacement, path traversal rejected |
 | SafetyCheck | Pass: 15 production files scanned, eight direct Client getter names; no flagged restricted API patterns |
 
-The Gradle wrapper was retried with the pinned dependency and offline flag; its still-missing distribution could not download because network access was unavailable. The standard build remains blocked. The Focus view was also visually inspected at 225x650 using a synthetic profile. Full Gradle build,
-in-game behavior, performance, live Plugin Hub CI, independent review and official approval
-remain unverified. The storage test used actual RuneLite classes but no client launch.
+The Gradle wrapper was retried with the pinned dependency and offline flag; its still-missing distribution could not download because network access was unavailable. That local standard build was blocked; subsequent GitHub Actions verification succeeded on 2026-12-29 at https://github.com/jarediswright864/gielinor-iq/actions/runs/52602980815 (74 checks, all offline suites). The Focus view was also visually inspected at 225x650 using a synthetic profile. In-game behavior, performance, official Plugin Hub CI, independent review and official approval remain unverified. The storage test used actual RuneLite classes but no client launch.
 RuneLite's SLF4J implementation was unavailable on the minimal offline test classpath, causing
 a benign missing-logger warning; storage assertions passed.
+
+## v0.4.1 pre-submission checks
+
+Added regression checks for bounded GP parsing, invalid grouping/exponent notation,
+corrupt bank profiles, fail-closed world eligibility, a bounded latest-snapshot mailbox,
+and pause/account-switch privacy. GitHub Actions runs clean build with pinned RuneLite
+1.13.10 and latest.release, with no launch task. See the Actions runs for actual results.
+No real client startup or account was used. Checks are not official certification.
 
 ## Future manual checks — do not perform on an unapproved build with an OSRS account
 

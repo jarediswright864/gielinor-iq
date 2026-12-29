@@ -14,7 +14,8 @@ public final class PanelCheck {
             GielinorIqPanel panel=new GielinorIqPanel((id,goal)->submitted.set(goal),(id,checks)->checked.set(checks));
             AccountData.Bank bank=new AccountData.Bank(System.currentTimeMillis(),java.util.List.of(new AccountData.Stack(995,"Coins",1000,1)));
             panel.setAccount(1,new Planner.Goal("Example",10000,500,1000));
-            panel.render(1,new AccountData("Test player",new AccountData.Skills(1000,Map.of("SLAYER",80,"PRAYER",40,"FLETCHING",70,"ATTACK",60),Map.of("SLAYER",2000000,"PRAYER",50000,"FLETCHING",737627,"ATTACK",273742)),bank,Map.of("SLAYER",1500),Set.of(),new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(1333,15000L,4587,60000L,66,150L,1515,100L),System.currentTimeMillis())),"");
+            AccountData synthetic=new AccountData("Test player",new AccountData.Skills(1000,Map.of("SLAYER",80,"PRAYER",40,"FLETCHING",70,"ATTACK",60),Map.of("SLAYER",2000000,"PRAYER",50000,"FLETCHING",737627,"ATTACK",273742)),bank,Map.of("SLAYER",1500),Set.of(),new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(1333,15000L,4587,60000L,66,150L,1515,100L),System.currentTimeMillis()));
+            panel.render(1,synthetic,"");
             panel.setSize(225,650);
             layout(panel);
             BufferedImage image=new BufferedImage(225,650,BufferedImage.TYPE_INT_ARGB);
@@ -67,15 +68,30 @@ public final class PanelCheck {
             if(!focusView.getText().contains("Example")) throw new AssertionError("Saved goal not reflected");
             panel.goalSaved(1,new Planner.Goal("<new goal>",2000,1000,500),"");
             if(!focusView.getText().contains("&lt;new goal&gt;")) throw new AssertionError("Goal change or HTML escaping");
+            panel.pause("Disconnected");
+            if(adjust.isEnabled() || save.isEnabled() || focusView.getText().contains("new goal")) throw new AssertionError("Paused controls or goal leakage");
+            if(containsText(panel,"Test player") || containsText(panel,"<new goal>") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Paused account data visible");
+            panel.render(1,synthetic,"");
+            filter.setSelectedItem(FocusPanel.Area.SAVINGS);
+            if(!focusView.getText().contains("&lt;new goal&gt;") || !save.isEnabled()) throw new AssertionError("Same account recovery");
             panel.setAccount(2,null);
+            if(containsText(panel,"Test player") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Prior account data visible during load");
             if(focusView.getText().contains("new goal") || adjust.isEnabled()) throw new AssertionError("Focus retained prior account");
             panel.showOffline("Offline");
             if(filter.isEnabled() || adjust.isEnabled() || !focusView.getText().contains("Offline")) throw new AssertionError("Focus logout state");
             if(self.isEnabled() || confirm.isEnabled()) throw new AssertionError("Advice or confirmation enabled offline");
             if(plan.isEnabled()) throw new AssertionError("Plan selector active offline");
             if(save.isEnabled() || cash.isEnabled()) throw new AssertionError("Controls enabled when offline");
-            System.out.println("PASS: sidebar render, cash action, goal save, manual progression confirmation, advice mode, Focus filters, mode, navigation, goal changes, account isolation and logout control state");
+            System.out.println("PASS: sidebar render, cash action, goal save, manual progression confirmation, advice mode, Focus filters, mode, navigation, goal changes, account isolation, pause privacy, same-account recovery and logout control state");
         });
+    }
+    private static boolean containsText(Container p,String text) {
+        for(Component c:p.getComponents()) {
+            if(c instanceof JLabel && ((JLabel)c).getText()!=null && ((JLabel)c).getText().contains(text)) return true;
+            if(c instanceof javax.swing.text.JTextComponent && ((javax.swing.text.JTextComponent)c).getText().contains(text)) return true;
+            if(c instanceof Container && containsText((Container)c,text)) return true;
+        }
+        return false;
     }
     private static void paint(JComponent p) {
         BufferedImage image=new BufferedImage(p.getWidth(),p.getHeight(),BufferedImage.TYPE_INT_ARGB);

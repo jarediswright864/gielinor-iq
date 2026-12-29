@@ -38,8 +38,10 @@ public class GielinorIqPlugin extends Plugin {
     private AccountData.Skills skills;
     private Set<String> confirmations=Set.of();
     private AccountData.Advisory advisory;
-    private boolean profileReady, skillDirty;
-    private long generation;
+    private boolean profileReady, dataDirty, saveInFlight;
+    private final LatestUiUpdate latestRender=new LatestUiUpdate(SwingUtilities::invokeLater);
+    private boolean unavailableShown;
+    private volatile long generation;
     private final Map<String,Integer> baseline=new HashMap<>();
     private boolean bankDirty=true, bankWasOpen, storageWritable;
     private int ticks;
@@ -57,15 +59,18 @@ public class GielinorIqPlugin extends Plugin {
 
     @Override protected void shutDown() {
         active=false;
+        latestRender.clear();
         if(button!=null) toolbar.removeNavigation(button);
         clientThread.invoke(() -> { flushAndClear(); });
     }
 
     @Subscribe public void onGameStateChanged(GameStateChanged event) {
+        if(!active) return;
         if(event.getGameState()==GameState.LOGIN_SCREEN || event.getGameState()==GameState.LOGIN_SCREEN_AUTHENTICATOR) {
             flushAndClear();
             post(() -> panel.showOffline("Log in to view your account."));
         } else if(event.getGameState()!=GameState.LOGGED_IN) {
+            latestRender.clear();
             post(() -> panel.pause("Waiting for game connection..."));
         }
     }
@@ -75,19 +80,24 @@ public class GielinorIqPlugin extends Plugin {
     }
 
     @Subscribe public void onGameTick(GameTick event) {
-        if(!active || client.getGameState()!=GameState.LOGGED_IN || client.getLocalPlayer()==null) return;
+        if(!active || client.getGameState()!=GameState.LOGGED_IN) return;
+        if(client.getLocalPlayer()==null) {
+            if(!unavailableShown) { latestRender.clear(); post(() -> panel.pause("Waiting for account data.")); unavailableShown=true; }
+            return;
+        }
         // Do not mix temporary game modes into a main-game account snapshot.
         if(reader.temporaryWorld()) {
             if(account!=null) flushAndClear();
-            post(() -> panel.showOffline("Temporary world mode: tracking paused."));
+            if(!unavailableShown) { post(() -> panel.showOffline("Temporary world mode: tracking paused.")); unavailableShown=true; }
             return;
         }
         long hash=client.getAccountHash();
         if(hash==0 || hash==-1) {
             if(account!=null) flushAndClear();
-            post(() -> panel.showOffline("Waiting for account identification."));
+            if(!unavailableShown) { post(() -> panel.showOffline("Waiting for account identification.")); unavailableShown=true; }
             return;
         }
+        unavailableShown=false;
         if(!Objects.equals(account,hash)) {
             flushAndClear(); account=hash;
             long token=generation;
@@ -103,8 +113,8 @@ public class GielinorIqPlugin extends Plugin {
         }
         if(!profileReady) return;
         AccountData.Skills observed=reader.skills();
-        if(observed==null) return;
-        if(!observed.sameValues(skills)) { skills=observed; skillDirty=true; }
+        if(observed==null) { latestRender.clear(); post(() -> panel.pause("Waiting for valid skill data.")); return; }
+        if(!observed.sameValues(skills)) { skills=observed; dataDirty=true; }
         Map<String,Integer> gained=new LinkedHashMap<>();
         for(Map.Entry<String,Integer> e:observed.xp.entrySet()) {
             baseline.putIfAbsent(e.getKey(),e.getValue());
@@ -116,17 +126,18 @@ public class GielinorIqPlugin extends Plugin {
             ItemContainer container=client.getItemContainer(InventoryID.BANK);
             if(container!=null) {
                 AccountData.Bank newBank=reader.bank(container);
-                if(!bankWasOpen || !sameBank(bank,newBank)) { bank=newBank; persist(); }
+                if(!bankWasOpen || !sameBank(bank,newBank)) { bank=newBank; dataDirty=true; }
                 bankDirty=false;
             }
         }
         bankWasOpen=open;
-        if(skillDirty && ticks%50==0) persist();
+        if(dataDirty && ticks%10==0) persist(false);
         if(advisory==null || ticks%10==0) advisory=reader.advisory(advisory,ticks%50==0);
         ticks++;
         AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory);
-        long current=hash; String warning=storageWarning;
-        post(() -> panel.render(current,data,warning));
+        long current=hash, token=generation; String warning=saveStatus();
+        GielinorIqPanel recipient=panel;
+        latestRender.offer(() -> { if(active && panel==recipient && generation==token) recipient.render(current,data,warning); });
     }
 
     private boolean sameBank(AccountData.Bank a,AccountData.Bank b) {
@@ -145,8 +156,8 @@ public class GielinorIqPlugin extends Plugin {
                 post(() -> panel.goalRejected(expected));
                 return;
             }
-            goal=value; persist();
-            String warning=storageWarning;
+            goal=value; dataDirty=true; persist(false);
+            String warning=saveStatus();
             post(() -> panel.goalSaved(expected,value,warning));
         });
     }
@@ -156,34 +167,41 @@ public class GielinorIqPlugin extends Plugin {
             if(!active || !Objects.equals(account,expected) || !profileReady ||
                 client.getGameState()!=GameState.LOGGED_IN || client.getAccountHash()!=expected || reader.temporaryWorld()) return;
             confirmations=Progression.validConfirmations(selection);
-            persist();
+            dataDirty=true; persist(false);
         });
     }
 
-    private void persist() {
-        if(!storageWritable || account==null || !profileReady) return;
+    private String saveStatus() {
+        if(!storageWarning.isEmpty()) return storageWarning;
+        return dataDirty || saveInFlight ? "Local changes awaiting save." : "";
+    }
+
+    private void persist(boolean finalFlush) {
+        if(!storageWritable || account==null || !profileReady || (saveInFlight && !finalFlush)) return;
         final long id=account, token=generation;
         AccountStore.Saved copy=new AccountStore.Saved(bank,goal,skills,confirmations);
-        skillDirty=false;
+        dataDirty=false; saveInFlight=true;
         repository.save(id,copy).whenComplete((ignored,error) -> clientThread.invokeLater(() -> {
             if(!active || generation!=token || !Objects.equals(account,id)) return;
+            saveInFlight=false;
             if(error!=null) {
                 storageWarning="Could not save locally. Changes are available for this session only.";
-                skillDirty=true;
+                dataDirty=true;
             } else storageWarning="";
         }));
     }
 
     private void flushAndClear() {
-        if(skillDirty) persist();
+        if(dataDirty) persist(true);
+        latestRender.clear();
         generation++;
-        account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); advisory=null; profileReady=false; skillDirty=false;
+        account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
         baseline.clear(); bankDirty=true; bankWasOpen=false; ticks=0; storageWarning=""; storageWritable=false;
     }
 
     private void post(Runnable action) {
-        GielinorIqPanel recipient=panel;
-        SwingUtilities.invokeLater(() -> { if(active && panel==recipient) action.run(); });
+        GielinorIqPanel recipient=panel; long token=generation;
+        SwingUtilities.invokeLater(() -> { if(active && panel==recipient && generation==token) action.run(); });
     }
 
     static BufferedImage icon() {

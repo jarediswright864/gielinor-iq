@@ -1,4 +1,4 @@
-# Gielinor IQ v0.4.0 — Plugin Hub submission preparation
+# Gielinor IQ v0.4.1 — Plugin Hub submission preparation
 
 Current status: **offline developer preview; not submitted or approved**.
 No live client was launched, no OSRS login was performed, and no player profile was used.
@@ -8,21 +8,21 @@ The user prioritizes account safety over speed of submission.
 
 | Area | Evidence / remaining risk |
 | --- | --- |
-| Java 11 compatibility | Compiled against RuneLite 1.13.10 API/client with ECJ. Full Gradle dependency resolution and packaging are unverified. |
+| Java 11 compatibility | v0.4.0 full Gradle check passed; v0.4.1 CI runs standard build against pinned and latest release. Use actual run results. |
 | Game inputs | No production game-side action calls; no scripted clicks, keyboard input, menus, packets, hopping or automation. |
 | Plugin UI | Plugin-owned Swing sidebar using RuneLite's standard toolbar/panel API. No core UI changes or game overlays. |
 | Planning | Static curated skill thresholds, manually confirmed prerequisites, fixed equipment and recipes; no fight predictions, world scouting, quest scripts or game-content simulation. |
-| Client calls | Eight read-only client getter names; no new direct client calls in v0.4.0. Source guard is heuristic, not proof of compliance. |
+| Client calls | Eight read-only client getter names; no new direct client calls in v0.4.1. Source guard is heuristic, not proof of compliance. |
 | Data | Character-local snapshot and settings through rooted Filepath; no credential collection, third-party sharing/export, own network or paid services. Local profile is unencrypted. |
-| Dependency provenance | RuneLite official client dependency and standard test dependencies; full toolchain CI and independent supply-chain review pending. |
-| Tests | 74 core checks; headless sidebar, storage and source guard checks pass. Client lifecycle behavior during real play and performance remain unverified. |
+| Dependency provenance | RuneLite official client dependency and standard test dependencies; Maven Local removed; no development launch dependency; independent supply-chain review pending. |
+| Tests | v0.4.0 passed 74 core checks; v0.4.1 contains additional regression checks. Client lifecycle behavior during real play and performance remain unverified. |
 | Author | Public repository owner verified as jarediswright864; collective contributor attribution and BSD-2 license retained. Confirm final maintainer attribution/rights before Plugin Hub submission. |
 
 ## Open release gates
 
 - Public-repository ownership verified as jarediswright864. Confirm final maintainer attribution before the Plugin Hub submission. Do not publish private data.
 - Independent review of all production Java code, Gradle dependencies, catalog facts, and account isolation.
-- Run standard Gradle check task on a permitted build environment. No login needed.
+- Confirm both v0.4.1 GitHub Actions build jobs pass. No login needed.
 - Ask RuneLite maintainers whether offline synthetic tests are acceptable for initial mod review, and resolve any reviewer concerns. Do not log into OSRS using an unapproved build for testing.
 - Source repository: https://github.com/jarediswright864/gielinor-iq. Confirm successful initial commit and CI before submission.
 - Fork official Plugin Hub; add plugins/gielinor-iq manifest with the real HTTPS repository URL and full commit hash, confirm name availability, then open the PR. Repository URL is known; use the actual reviewed commit hash, not a placeholder.
@@ -53,9 +53,6 @@ automation, combat timing, game modifications, other-player tracking, external
 sign-in or plugin-operated networking is used. Local persistence uses RuneLite's
 rooted Filepath API. This project has been developed using AI assistance.
 
-Offline checks: compile against RuneLite 1.13.10 targeting Java 11, 74 core checks,
-headless Swing, rooted storage and heuristic source checks. Standard Gradle build
-and live client behavior were not verified in the development workspace; update
-this note with actual CI results before submission. No OSRS login was performed.
+Offline checks: standard Gradle build against pinned RuneLite 1.13.10 and latest.release, targeting Java 11, synthetic core checks, headless Swing, rooted storage and heuristic source checks. Attach actual CI results before submission. Live client behavior remains unverified; no OSRS login was performed.
 
 Generated-by: ChatGPT

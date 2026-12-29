@@ -37,15 +37,17 @@ final class AccountStore {
             int count=Integer.parseInt(p.getProperty("bank.count","0"));
             if (count<0 || count>10000) throw new IllegalArgumentException("Invalid bank length");
             List<AccountData.Stack> items=new ArrayList<>();
+            Set<Integer> ids=new HashSet<>();
             for (int i=0;i<count;i++) {
                 String prefix="bank."+i+".";
                 int id=Integer.parseInt(p.getProperty(prefix+"id"));
                 long qty=Long.parseLong(p.getProperty(prefix+"qty")), price=Long.parseLong(p.getProperty(prefix+"price"));
                 String name=p.getProperty(prefix+"name");
-                if(id<=0 || qty<=0 || price<0 || name==null) throw new IllegalArgumentException("Invalid bank item");
+                if(id<=0 || !ids.add(id) || qty<=0 || price<0 || name==null || name.isBlank() || name.length()>256) throw new IllegalArgumentException("Invalid bank item");
                 items.add(new AccountData.Stack(id,name,qty,price));
             }
             long time=Long.parseLong(p.getProperty("bank.time","0"));
+            if(time<0 || (time==0 && count>0)) throw new IllegalArgumentException("Invalid bank timestamp");
             AccountData.Bank bank=time>0 ? new AccountData.Bank(time,items) : null;
             Planner.Goal goal=p.containsKey("goal.name") ? new Planner.Goal(p.getProperty("goal.name"),Long.parseLong(p.getProperty("goal.target")),Long.parseLong(p.getProperty("goal.saved")),Long.parseLong(p.getProperty("goal.rate"))) : null;
             AccountData.Skills skills=null;

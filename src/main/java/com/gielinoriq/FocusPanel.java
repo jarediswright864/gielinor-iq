@@ -111,7 +111,7 @@ final class FocusPanel extends JPanel {
             b.append("<p>").append(sub("Material quantities do not guarantee production eligibility. Check tools, other requirements and price movement in Advice.")).append("</p>");
         }
         if(show(Area.SAVINGS)) {
-            b.append(section("SAVED GOAL"));
+            b.append(section("SAVINGS TARGET"));
             if(self) b.append(sub("Market-based savings hidden in self-sufficient mode."));
             else if(goal==null) b.append(sub("No savings target saved. Set one in Goal."));
             else b.append(card(goal.name,goal.percent()+"% allocated · "+Planner.gp(goal.remaining())+" GP remaining"+(Double.isNaN(goal.hours())?"":String.format(Locale.US," · %.1f hours at your entered rate",goal.hours()))));

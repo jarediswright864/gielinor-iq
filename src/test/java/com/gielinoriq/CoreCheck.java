@@ -18,6 +18,27 @@ public final class CoreCheck {
         check(Planner.parseGp("1,500")==1500,"comma");
         check(Planner.parseGp("1b")==1000000000,"billion");
         invalid(() -> Planner.parseGp("0.1"));
+        invalid(() -> Planner.parseGp("1e999999999"));
+        invalid(() -> Planner.parseGp("1,2,3"));
+        invalid(() -> Planner.parseGp("1".repeat(49)));
+        invalid(() -> Planner.parseGp("-1"));
+        check(Planner.parseGp("9,223,372,036,854,775,807")==Long.MAX_VALUE,"bounded max GP");
+        check(RuneLiteSnapshotReader.normalWorld(Set.of()) && RuneLiteSnapshotReader.normalWorld(Set.of("MEMBERS","SKILL_TOTAL")),"normal world allowlist");
+        check(!RuneLiteSnapshotReader.normalWorld(Set.of("MEMBERS","SEASONAL")) &&
+            !RuneLiteSnapshotReader.normalWorld(Set.of("FUTURE_UNKNOWN")) && !RuneLiteSnapshotReader.normalWorld(Set.of("PVP")) &&
+            !RuneLiteSnapshotReader.normalWorld(null),"fail closed special and unknown world flags");
+        Queue<Runnable> events=new ArrayDeque<>();
+        LatestUiUpdate mailbox=new LatestUiUpdate(events::add);
+        int[] seen={0};
+        for(int i=1;i<=500;i++) {int number=i; mailbox.offer(()->seen[0]=number);}
+        check(events.size()==1,"bounded pending UI work");
+        events.remove().run();
+        check(seen[0]==500 && events.isEmpty(),"latest UI snapshot only");
+        mailbox.offer(()->seen[0]=501); mailbox.clear(); events.remove().run();
+        check(seen[0]==500 && events.isEmpty(),"clear pending UI on disconnect");
+        mailbox.offer(()->{seen[0]=502;mailbox.offer(()->seen[0]=503);});
+        events.remove().run();events.remove().run();
+        check(seen[0]==503 && events.isEmpty(),"UI update submitted during drain");
         invalid(() -> new Planner.Goal("bad",0,0,0));
         invalid(() -> new Planner.Goal("bad",100,-1,0));
         invalid(() -> Planner.parseGp("999999999999999999999b"));
@@ -136,6 +157,12 @@ public final class CoreCheck {
             check(store.load(5).goal.name.equals("Bow"),"no cross-account writes");
             store.save(5,new AccountStore.Saved(new AccountData.Bank(123,List.of()),null,null));
             check(store.load(5).bank.items.isEmpty() && store.load(5).goal==null,"empty bank");
+            files.put("5.properties","schema=3\nbank.count=2\nbank.time=123\nbank.0.id=995\nbank.0.qty=1\nbank.0.price=1\nbank.0.name=Coins\nbank.1.id=995\nbank.1.qty=1\nbank.1.price=1\nbank.1.name=Coins");
+            try { store.load(5); throw new AssertionError("Duplicate item ID accepted"); }
+            catch(java.io.IOException expected) { count++; }
+            files.put("5.properties","schema=3\nbank.count=1\nbank.0.id=995\nbank.0.qty=1\nbank.0.price=1\nbank.0.name=Coins");
+            try { store.load(5); throw new AssertionError("Bank with no timestamp accepted"); }
+            catch(java.io.IOException expected) { count++; }
             files.put("5.properties","schema=99");
             try { store.load(5); throw new AssertionError("Unsupported schema accepted"); }
             catch(java.io.IOException expected) { count++; }

@@ -36,7 +36,7 @@ final class AccountData {
         Skills(long updated, Map<String,Integer> levels, Map<String,Integer> xp) {
             if(updated<=0 || levels.isEmpty() || !levels.keySet().equals(xp.keySet())) throw new IllegalArgumentException("Invalid skill snapshot");
             for(String skill:levels.keySet()) {
-                if(!skill.matches("[A-Z_]+") || levels.get(skill)<1 || levels.get(skill)>126 || xp.get(skill)<0 || xp.get(skill)>200_000_000)
+                if(!skill.matches("[A-Z_]{1,40}") || levels.get(skill)<1 || levels.get(skill)>126 || xp.get(skill)<0 || xp.get(skill)>200_000_000)
                     throw new IllegalArgumentException("Invalid skill values");
             }
             this.updated=updated;
