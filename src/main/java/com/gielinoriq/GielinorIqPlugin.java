@@ -21,7 +21,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 
-@PluginDescriptor(name="Gielinor IQ", internalName="gielinor-iq", description="Local account insights and personalized progression planning", tags={"account","skills","bank","goals"}, enabledByDefault=false)
+@PluginDescriptor(name="Gielinor IQ", internalName="gielinor-iq", description="Local account insights and personalized progression planning", tags={"account","skills","bank","goals"})
 public class GielinorIqPlugin extends Plugin {
     @Inject private Client client;
     @Inject private ItemManager itemManager;

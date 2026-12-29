@@ -31,3 +31,7 @@ validate normal logout/login, switching accounts, bank opening, deposit/withdraw
 normally, known temporary worlds, XP gains, small client resolutions, profile corruption
 recovery and save ordering. Do not use automated input or launch an unapproved build to
 test a valued character. For preliminary review, use only synthetic account snapshots.
+
+## v0.4.2 Plugin Hub feedback
+
+Removed the disabled-by-default descriptor override requested by the RuneLite bot in PR #23433. Updated the source guard to reject that override while retaining the fixed storage scope and read-only API perimeter. No other production behavior was changed. Offline CI must pass for this revision before updating the manifest. No live client or OSRS login is used.

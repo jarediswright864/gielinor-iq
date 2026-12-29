@@ -43,8 +43,8 @@ public final class SafetyCheck {
         }
         if(files==0 || reads.isEmpty()) throw new AssertionError("No production sources scanned");
         String descriptor=Files.readString(root.resolve("com/gielinoriq/GielinorIqPlugin.java"));
-        if(!descriptor.contains("enabledByDefault=false") || !descriptor.contains("internalName=\"gielinor-iq\""))
-            throw new AssertionError("Expected opt-in plugin and fixed storage scope");
+        if(Pattern.compile("\\benabledByDefault\\s*=\\s*false\\b").matcher(descriptor).find() || !descriptor.contains("internalName=\"gielinor-iq\""))
+            throw new AssertionError("Expected standard Plugin Hub enablement and fixed storage scope");
         System.out.println("PASS: source regression guard scanned "+files+" production files; client reads: "+reads);
     }
 }

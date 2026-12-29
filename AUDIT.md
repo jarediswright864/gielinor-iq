@@ -21,5 +21,4 @@ are tracked in GitHub Actions. The static guard is deliberately narrow and is no
 a security proof. Actual game-client lifecycle, performance, and full factual catalog
 accuracy remain unverified; user explicitly prohibits live unapproved testing.
 
-Release gate: retain plugin disabled by default, independent review and official
-Plugin Hub CI/acceptance pending. No live install or login recommended.
+Release gate (updated for v0.4.2): standard enablement only after explicit installation, independent review and official Plugin Hub CI/acceptance pending. PR #23433 requested removing the disabled-by-default descriptor flag. No live install or login recommended.

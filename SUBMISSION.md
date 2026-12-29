@@ -1,6 +1,6 @@
 # Gielinor IQ v0.4.1 — Plugin Hub submission preparation
 
-Current status: **offline developer preview; not submitted or approved**.
+Historical v0.4.1 preparation; **PR #23433 is now open, not approved**. v0.4.2 addresses automated enablement feedback; official review remains pending.
 No live client was launched, no OSRS login was performed, and no player profile was used.
 The user prioritizes account safety over speed of submission.
 
@@ -42,7 +42,7 @@ repository=https://github.com/jarediswright864/gielinor-iq.git
 commit=<full 40-character commit hash>
 ```
 
-## Draft PR description (not submitted)
+## Historical draft PR description (initial PR now submitted)
 
 Gielinor IQ is a free, local-first account companion. The opt-in native sidebar
 combines bank and skill snapshots, a savings target, static quest checklists,

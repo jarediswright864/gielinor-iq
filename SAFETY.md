@@ -1,4 +1,4 @@
-# Safety-first release gate — Gielinor IQ v0.4.1
+# Safety-first release gate — Gielinor IQ v0.4.2
 Reviewed 2026-12-29
 
 ## Non-negotiable scope
@@ -21,7 +21,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
   directory from Plugin.getPluginDirectory with a fixed internalName, validates the filename
   and uses only rooted Filepath methods, with capped reads and atomic replacement where
   supported. No Filepath.Unchecked in production.
-- **Opt-in (fixed):** enabledByDefault=false. No game input or OSRS login was used to test.
+- **Standard enablement:** Following Plugin Hub bot feedback on PR #23433, the descriptor uses standard RuneLite enablement after explicit installation. No game input or OSRS login was used to test. Do not install the unapproved build.
 - **API boundary:** production code calls only the eight Client getters identified by
   SafetyCheck. ClientThread.invoke schedules read-only code and local goal state processing,
   not game input. ItemManager is used to read item definitions and cached prices.
@@ -69,7 +69,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
 For later public submission, follow the current Plugin Hub template submission guidance,
 including AI-generation attribution in the pull request ("Generated-by: ChatGPT").
 Disclose limitations and implement any reviewer-requested changes rather than attempting
-to bypass rules. Public source repository exists; official PR submission is still pending.
+to bypass rules. Public source repository exists; official PR #23433 is open and approval is pending.
 
 ## Gate checklist
 - [x] Read published Jagex client rules and current RuneLite review and rejected-feature list.
@@ -79,7 +79,7 @@ to bypass rules. Public source repository exists; official PR submission is stil
 - [ ] Perform full Gradle build and dependency validation.
 - [ ] Independent source review and review of every future mechanic.
 - [x] Publish public source repository (owner jarediswright864, BSD-2 license; maintainer attribution still subject to confirmation).
-- [ ] Submit to official Plugin Hub for review, including transparent AI attribution.
+- [x] Submit to official Plugin Hub for review, including transparent AI attribution.
 - [ ] Handle review and CI findings; do not distribute outside Hub.
 - [ ] Only after official approval, consider manual, low-risk testing of the approved release.
 - [ ] Review every future update before installation.

@@ -5,7 +5,7 @@ repositories {
 }
 def runeLiteVersion = findProperty('runeLiteVersion') ?: 'latest.release'
 group = 'com.gielinoriq'
-version = '0.4.1'
+version = '0.4.2'
 dependencies {
     compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
     testImplementation group: 'net.runelite', name: 'client', version: runeLiteVersion
