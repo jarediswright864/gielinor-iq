@@ -1,0 +1,92 @@
+# Gielinor IQ — Safety-first companion preview / 0.4.0
+
+A local-first account intelligence plugin for Old School RuneScape on RuneLite.
+This is a **developer preview**, not a published Plugin Hub entry. It is not affiliated with Jagex or RuneLite.
+
+## What works in this preview
+
+**Account safety:** this unapproved build is intended for offline developer testing only. Do not sign in to RuneLite with this unapproved plugin loaded on any account. Use only the official Plugin Hub distribution if accepted and still compliant. The plugin is off by default. See SAFETY.md.
+
+- **Home**: account name, total base level, lifetime XP, session XP, last bank valuation and a curated set of next skill milestones ranked by levels remaining (not estimated completion time).
+- **Bank**: captures the visible main bank's item container when opened or changed, omits placeholders and bank fillers, canonicalizes item IDs, values stacks using RuneLite's cached prices, counts unpriced stacks and shows the 10 highest-value stacks. Coins and platinum tokens use face value. It saves a timestamped account-specific snapshot.
+- **Skills**: reads base level and XP for every supported skill, including Sailing on current RuneLite, and displays XP gains since the plugin began tracking the current login. Compact local saves preserve the latest skill snapshot.
+- **Goal**: choose a target, allocated savings and estimated GP/hour, enter values such as `1.5b` or `800k`, and see remaining GP, progress and estimated hours. The optional **Use bank cash** button fills the input from the last bank snapshot; you must click Save goal to commit it.
+- **Plan**: four static quest checklists (Song of the Elves, Dragon Slayer II, Monkey Madness II, Sins of the Father), base-level and remaining-XP requirements, and manually confirmed additional prerequisites saved per character. Unknown values remain unknown; the checklist does not guarantee eligibility.
+- **Advice / Gear**: ten curated weapon choices across melee, ranged and magic. Shows observed main-hand and owned/not-seen/unknown status, listed level and membership gates, quest caveats and acquisition budget based on cached prices. Not a DPS model.
+- **Advice / Resources**: batch calculator for unstrung maple/yew longbows and ruby bracelets. Shows last-bank resource counts, missing materials, cached input opportunity cost, output value, gross margin before tax and estimated GP/hour using your own duration.
+- **Focus**: personalized checklist combining the four quest targets, one upcoming milestone per skill, observed and budget-filtered weapon options, banked resource quantities and saved savings goal. Filter by topic; preferences come from Advice. Quest and skill rankings use remaining known XP, not estimated time or optimal routes. Unknown quest XP is placed after known values.
+- **Self-sufficient mode**: manual session-only selector hides market estimates in Advice and Focus, prioritizing material quantities and observed ownership. Membership is also manually selected; this is not automatic Ironman detection.
+- **Storage**: account-specific files confined to RuneLite's plugin directory via its restricted Filepath API; serialized background IO and atomic replacement when supported. Known temporary world types are excluded. No external registration, subscription, own network requests, credentials, botting, game actions or input simulation.
+
+## Offline development checks (Windows)
+
+No OSRS login is needed. Do not install or launch the unapproved build for live gameplay.
+
+1. Install a free JDK 17 or 21 (e.g. Eclipse Temurin).
+2. Clone the public source repository or extract the developer-preview ZIP, open the `gielinor-iq` folder, and open PowerShell in that folder.
+3. Run the tests:
+
+   ```powershell
+   java -version
+   .\gradlew.bat clean check
+   ```
+
+   Gradle downloads its official distribution and RuneLite build dependencies on the first run. IntelliJ IDEA Community can import the Gradle project.
+   macOS/Linux: use `./gradlew clean check`.
+
+The tests use synthetic account snapshots and a headless Swing sidebar. They do not start the game, sign in, simulate game content or send game input. A developer launcher is retained for future maintainer-directed verification only, not recommended for an unapproved live account. Official Plugin Hub review is the intended distribution route.
+
+### Build reproducibility and troubleshooting
+
+By default the project follows the Plugin Hub example's `latest.release`. To reproduce compilation against the version checked here:
+
+```powershell
+.\gradlew.bat -PruneLiteVersion=1.13.10 clean check
+```
+
+If RuneLite updates, use the default latest version and rerun tests. The source targets Java 11 bytecode following the example-plugin build. Do not attempt a live login with an obsolete game client. If you encounter dependency errors, make sure the JDK is available, the network can reach Gradle and RuneLite's Maven repository, and that your Gradle JVM is set correctly.
+
+## Privacy and local data
+
+Stored per character using the RuneLite account hash as a hexadecimal filename (a pseudonymous identifier, **not** a password or token):
+
+`%USERPROFILE%\.runelite\plugin-data\gielinor-iq\*.properties`
+
+Files may contain item IDs/names, quantities, cached prices, level/XP values, timestamps, and the user's goal amounts and label, and manually confirmed quest prerequisites. Schema 3 reads existing schema 1 and 2 profiles without deleting their prior data. Advice settings are session-only; worn gear and separate advice prices are not persisted. These are ordinary local, unencrypted files. Do not share them if you wish to keep those details private. No credentials or character names are written by the plugin.
+
+To reset the plugin's data, close RuneLite and remove only the `gielinor-iq` directory under `plugin-data`. Back it up first if you want to restore it. A malformed or unsupported profile file is not overwritten automatically.
+
+Snapshot values are estimates, not guaranteed GE sale prices; untradable/unpriced items, carried gear, potion storage, group storage and other external containers are not counted. Goal amount and hourly rate are user estimates, not a live economy recommendation. Session XP restarts upon character login/logout or plugin restart. Skill snapshots represent the latest captured values only, not a historical XP ledger. Skill milestones are a starter rule set; quest, membership, task, gear, diary, location and other requirements may apply.
+
+## Architecture
+
+| Component | Responsibility |
+| --- | --- |
+| `GielinorIqPlugin` | RuneLite lifecycle, event handling, identity, orchestration; client-thread capture and EDT updates |
+| `RuneLiteSnapshotReader` | RuneLite API adapter for skills, bank, observed worn equipment and cached item prices; world-mode checks |
+| `BankAssembler` | Independent filtering, canonical quantity aggregation and valuation |
+| `AccountData` | Immutable snapshots shared with the UI and modules |
+| `Planner` | Pure, testable milestones, goal math, GP parsing and formatting |
+| `AccountStore` | Schema-versioned profile persistence with validated reads and atomic replacement |
+| `ProfileRepository` | Ordered background reads/writes on RuneLite's executor |
+| `GielinorIqPanel` | Native Swing PluginPanel with seven tabs, status and input |
+
+The PersonalAdvisor domain module and FocusPanel consume existing immutable snapshots; the storage schema remains 3. No new game API reads or runtime dependencies. The domain model deliberately does not require RuneLite API classes. Progression, EquipmentAdvisor and EconomyAdvisor are pure domain calculations; AdvisorPanel is the native Swing advice view; RuneLiteProfileStorage handles only confined profile files, and SafetyCheck tests the production source API perimeter. Future modules can take immutable snapshots and produce UI-ready recommendations without adding gameplay actions. API capture stays on the game thread, file access stays off it, and UI changes are queued on Swing's EDT.
+
+## Remaining roadmap
+
+1. Expand the verified quest catalog and optional goal preferences; no automated quest completion detection.
+2. Expand equipment coverage and restriction data; this release has only curated weapons, not entire loadouts or DPS modeling.
+3. Expand resource recipes, historical wealth and multiple savings targets after review.
+4. Extend self-sufficient planning with banked XP and resource goals; no automatic Ironman detection or acquisition guidance that interacts with gameplay.
+
+These expansions are not implemented. Advice uses only last-observed bank and worn gear (not carried inventory or external storage); prices can be stale and estimates omit GE taxes and other costs. Manual eligibility confirmations can become stale. Self-sufficient mode hides market values in Advice and Focus, not existing global bank or savings features.
+
+## Testing
+
+`gradlew check` runs `coreCheck`, `panelCheck`, `storageCheck` and `safetyCheck`. The tests compile and run without a game account. See TESTING.md for the actual results of this delivery and the live manual regression checklist.
+
+## Plugin Hub path
+
+Read [Plugin Hub instructions](https://github.com/runelite/plugin-hub), [review policy](https://github.com/runelite/runelite/wiki/Plugin-Hub-Review), [example plugin build](https://github.com/runelite/example-plugin), and [Jagex client restrictions](https://legal.jagex.com/docs/rules/macro-and-client-features-not-permitted).
+The project contains the plugin metadata and a standard-build declaration, using only RuneLite and its transitive dependencies at runtime. The project is maintained in the public source repository under `jarediswright864`; contributor attribution and BSD-2 license are included. After offline checks and independent source review, create a fork of Plugin Hub, add a manifest in the plugins directory containing the repository URL and full commit hash, open a pull request and respond to reviewer/CI requests. Perform live testing only with an officially accepted build and current rules permitting it. Approval is not guaranteed. The source repository is [jarediswright864/gielinor-iq](https://github.com/jarediswright864/gielinor-iq). No Plugin Hub submission has been made. See SUBMISSION.md for the review checklist, manifest template, transparent draft PR description and unresolved gates. Do not perform live testing on an unapproved build; ask maintainers about acceptable alternatives.

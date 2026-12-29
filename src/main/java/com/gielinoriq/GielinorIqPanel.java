@@ -1,0 +1,244 @@
+package com.gielinoriq;
+
+import java.awt.*;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.function.BiConsumer;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import net.runelite.client.ui.PluginPanel;
+
+final class GielinorIqPanel extends PluginPanel {
+    private static final long serialVersionUID=1L;
+    private static final Color GOLD=new Color(224,184,109), INK=new Color(230,231,234), MUTED=new Color(161,166,176), CARD=new Color(47,49,54), GREEN=new Color(133,201,155);
+    private final JLabel accountLabel=label("Log in to begin",MUTED,12), status=label(" ",MUTED,11);
+    private final JEditorPane overview=area(), bankView=area(), skills=area(), roadmap=area();
+    private final JComboBox<Progression.Target> planChoice=new JComboBox<>(Progression.TARGETS.toArray(new Progression.Target[0]));
+    private final JComboBox<Progression.Condition> conditionChoice=new JComboBox<>();
+    private final JCheckBox confirmed=new JCheckBox("Confirmed manually");
+    private final AdvisorPanel advisors=new AdvisorPanel();
+    private final JTabbedPane tabs=new JTabbedPane();
+    private final FocusPanel focus=new FocusPanel(advisors,()->tabs.setSelectedComponent(advisors));
+    private Planner.Goal activeGoal;
+    private Set<String> confirmations=Set.of();
+    private final JPanel goalPage=column();
+    private final JTextField name=new JTextField(),target=new JTextField(),saved=new JTextField(),rate=new JTextField();
+    private final JLabel goalSummary=label("No goal saved",MUTED,12);
+    private final JProgressBar progress=new JProgressBar(0,100);
+    private final JButton saveButton=new JButton("Save goal"), cashButton=new JButton("Use bank cash");
+    private Long account;
+    private AccountData current;
+    private String overviewText="",bankText="",skillsText="",planText="";
+    GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal) { this(onGoal,(account,values)->{}); }
+    GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal,BiConsumer<Long,Set<String>> onConfirm) {
+        setLayout(new BorderLayout(0,8));
+        setBorder(new EmptyBorder(10,7,8,7));
+        JPanel heading=column(); heading.setOpaque(false);
+        heading.add(label("GIELINOR",GOLD,20)); heading.add(label("IQ",INK,16));
+        heading.add(Box.createVerticalStrut(6)); heading.add(accountLabel);
+        add(heading,BorderLayout.NORTH);
+        tabs.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
+        tabs.addTab("Home",page(overview)); tabs.addTab("Bank",page(bankView)); tabs.addTab("Skills",page(skills)); JScrollPane goalScroll=new JScrollPane(goalPage);
+        goalScroll.setBorder(null); goalScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        tabs.addTab("Goal",goalScroll);
+        JPanel planPage=new JPanel(new BorderLayout(0,4));
+        JPanel planControls=new JPanel(new GridLayout(0,1,0,3));
+        planControls.add(planChoice);
+        conditionChoice.setPrototypeDisplayValue(new Progression.Condition("","Select prerequisite"));
+        planControls.add(conditionChoice); planControls.add(confirmed);
+        planPage.add(planControls,BorderLayout.NORTH);
+        planPage.add(page(roadmap),BorderLayout.CENTER);
+        tabs.addTab("Plan",planPage); tabs.addTab("Advice",advisors); tabs.addTab("Focus",focus);
+        tabs.addChangeListener(e -> refreshFocus());
+        planChoice.addActionListener(e -> { updateConditions(); renderPlan(); });
+        conditionChoice.addActionListener(e -> syncConfirmation());
+        confirmed.addActionListener(e -> {
+            if(account==null || current==null || conditionChoice.getSelectedItem()==null) return;
+            Progression.Condition selected=(Progression.Condition)conditionChoice.getSelectedItem();
+            Set<String> copy=new HashSet<>(confirmations);
+            if(confirmed.isSelected()) copy.add(selected.id); else copy.remove(selected.id);
+            confirmations=Progression.validConfirmations(copy);
+            onConfirm.accept(account,confirmations); renderPlan(); refreshFocus();
+        });
+        updateConditions();
+        add(tabs,BorderLayout.CENTER);
+        status.setVerticalAlignment(SwingConstants.TOP); add(status,BorderLayout.SOUTH);
+        goalPage.setBorder(new EmptyBorder(10,8,10,8));
+        goalPage.add(label("Savings planner",GOLD,15)); goalPage.add(Box.createVerticalStrut(8));
+        addField("Goal name",name,"e.g. Bow of faerdhinen");
+        addField("Target GP",target,"e.g. 150m");
+        addField("Allocated savings",saved,"e.g. 25m");
+        addField("Estimated GP/hour",rate,"e.g. 2.4m");
+        goalPage.add(cashButton); goalPage.add(Box.createVerticalStrut(5)); goalPage.add(saveButton);
+        goalPage.add(Box.createVerticalStrut(12));
+        progress.setStringPainted(true); progress.setForeground(GREEN); progress.setAlignmentX(Component.LEFT_ALIGNMENT); progress.setMaximumSize(new Dimension(Integer.MAX_VALUE,19));
+        goalPage.add(progress); goalPage.add(Box.createVerticalStrut(8)); goalPage.add(goalSummary);
+        goalPage.add(Box.createVerticalStrut(6)); goalPage.add(label("<html>Use actual allocated GP, not total bank value. Rates are your estimates.</html>",MUTED,11));
+        saveButton.addActionListener(e -> {
+            if(account==null) return;
+            try {
+                Planner.Goal candidate=new Planner.Goal(name.getText(),Planner.parseGp(target.getText()),Planner.parseGp(saved.getText()),Planner.parseGp(rate.getText()));
+                onGoal.accept(account,candidate);
+                goalSummary.setText("Saving...");
+            } catch(RuntimeException ex) { goalSummary.setText("<html>Check goal name and amounts. Use whole GP, or k/m/b suffixes.</html>"); }
+        });
+        cashButton.addActionListener(e -> {
+            if(current!=null && current.bank!=null) saved.setText(Long.toString(current.bank.cash));
+        });
+        showOffline("Log in to view your account.");
+    }
+    private void addField(String title,JTextField field,String hint) {
+        goalPage.add(label(title,MUTED,11)); field.setToolTipText(hint);
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE,27)); field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        goalPage.add(field); goalPage.add(Box.createVerticalStrut(7));
+    }
+    private static JPanel column() { JPanel p=new JPanel(); p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS)); return p; }
+    private static JLabel label(String value,Color color,int size) {
+        JLabel l=new JLabel(value); l.setForeground(color); l.setFont(new Font(Font.SANS_SERIF,Font.BOLD,size)); l.setAlignmentX(Component.LEFT_ALIGNMENT); return l;
+    }
+    static JEditorPane area() {
+        JEditorPane a=new JEditorPane("text/html",""); a.setEditable(false);
+        a.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES,Boolean.TRUE);
+        a.setBackground(CARD); a.setForeground(INK); a.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,12)); a.setBorder(new EmptyBorder(5,5,5,5)); return a;
+    }
+    static String html(String contents) {
+        return "<html><body style='background-color:#2f3136;color:#e6e7ea;font-family:sans-serif;font-size:11pt;margin:5px;'>"+contents+"</body></html>";
+    }
+    static String section(String title) {
+        return "<p style='color:#e0b86d;font-size:10pt;font-weight:bold;margin-top:9px;margin-bottom:5px;'>"+title+"</p>";
+    }
+    static String sub(String text) {
+        return "<span style='color:#a1a6b0;font-size:10pt;'>"+esc(text)+"</span>";
+    }
+    static String metric(String caption,String value) {
+        return "<table width='100%' bgcolor='#24262a' cellpadding='6' cellspacing='0'><tr><td>"+sub(caption)+"<br><span style='font-size:15pt;font-weight:bold;color:#e0b86d;'>"+esc(value)+"</span></td></tr></table>";
+    }
+    static void replaceContent(JEditorPane pane,String contents) {
+        JViewport viewport=(JViewport)SwingUtilities.getAncestorOfClass(JViewport.class,pane);
+        Point pos=viewport==null?null:viewport.getViewPosition();
+        pane.setText(contents); pane.setCaretPosition(0);
+        if(viewport!=null && pos!=null) SwingUtilities.invokeLater(() -> viewport.setViewPosition(pos));
+    }
+    static JScrollPane page(JEditorPane area) {
+        JScrollPane p=new JScrollPane(area); p.setBorder(null); p.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER); return p;
+    }
+    private void fieldsEnabled(boolean yes) {
+        for(JTextField f:new JTextField[]{name,target,saved,rate}) f.setEnabled(yes);
+        saveButton.setEnabled(yes); cashButton.setEnabled(yes && current!=null && current.bank!=null);
+        planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); advisors.setControls(yes);
+    }
+    void showOffline(String message) {
+        account=null; current=null; activeGoal=null; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message);
+        accountLabel.setText(message); status.setText(" ");
+        overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message))); overviewText=bankText=skillsText=planText="";
+        editFields(null); fieldsEnabled(false); goalView(null);
+    }
+    void pause(String message) {
+        current=null; focus.clear(message); fieldsEnabled(false);
+        status.setText(message);
+    }
+    void goalRejected(long hash) {
+        if(Objects.equals(account,hash)) goalSummary.setText("<html>Account unavailable. Try again after reconnecting.</html>");
+    }
+    void setAccount(long hash,Planner.Goal goal) { setAccount(hash,goal,Set.of()); }
+    void setAccount(long hash,Planner.Goal goal,Set<String> selection) {
+        account=hash; current=null; activeGoal=goal; confirmations=Set.copyOf(selection); syncConfirmation(); focus.clear("Waiting for account data.");
+        advisors.clear("Waiting for account data.");
+        editFields(goal); fieldsEnabled(true); goalView(goal);
+    }
+    private void updateConditions() {
+        Progression.Target t=(Progression.Target)planChoice.getSelectedItem();
+        conditionChoice.setModel(new DefaultComboBoxModel<>(t==null?new Progression.Condition[0]:t.conditions.toArray(new Progression.Condition[0])));
+        syncConfirmation();
+    }
+    private void syncConfirmation() {
+        Progression.Condition c=(Progression.Condition)conditionChoice.getSelectedItem();
+        confirmed.setSelected(c!=null && confirmations.contains(c.id));
+        confirmed.setToolTipText(c==null?"":c.label);
+        conditionChoice.setToolTipText(c==null?"":c.label);
+    }
+    private void editFields(Planner.Goal goal) {
+        name.setText(goal==null?"":goal.name);
+        target.setText(goal==null?"":Long.toString(goal.target));
+        saved.setText(goal==null?"0":Long.toString(goal.saved));
+        rate.setText(goal==null?"0":Long.toString(goal.perHour));
+    }
+    void goalSaved(long hash,Planner.Goal goal,String warning) {
+        if(!Objects.equals(account,hash)) return;
+        activeGoal=goal; goalView(goal); refreshFocus();
+        if(!warning.isEmpty()) status.setText("<html>"+warning+"</html>");
+    }
+    private void goalView(Planner.Goal goal) {
+        progress.setValue(goal==null?0:goal.percent());
+        if(goal==null) goalSummary.setText("No goal saved");
+        else goalSummary.setText("<html><b>"+esc(goal.name)+"</b><br>"+Planner.gp(goal.remaining())+" GP remaining<br>"+
+            (Double.isNaN(goal.hours())?"Set GP/hour to estimate time":String.format(Locale.US,"%.1f hours at your rate",goal.hours()))+"</html>");
+    }
+    void render(long hash,AccountData data,String warning) {
+        if(!Objects.equals(account,hash)) return;
+        current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus();
+        accountLabel.setText(data.name==null?"Logged in":data.name);
+        status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
+        StringBuilder home=new StringBuilder(section("ACCOUNT OVERVIEW"))
+            .append(metric("Total level",Planner.gp(data.totalLevel())))
+            .append(metric("Session XP","+"+Planner.gp(data.sessionXp)))
+            .append("<p>").append(sub("Lifetime XP: "+Planner.gp(data.totalXp()))).append("</p>")
+            .append(section("BANK ESTIMATE"))
+            .append(data.bank==null?sub("Open your bank to scan."):metric("Estimated value",Planner.gp(data.bank.total)+" GP"))
+            .append(section("NEXT SKILL MILESTONES"));
+        java.util.List<Planner.Milestone> milestones=Planner.recommendations(data.levels);
+        if(milestones.isEmpty()) home.append(sub("No listed milestones remain."));
+        else for(Planner.Milestone m:milestones.subList(0,Math.min(5,milestones.size())))
+            home.append("<table width='100%' bgcolor='#24262a' cellpadding='6' cellspacing='0'><tr><td><b>")
+                .append(pretty(m.skill)).append(" ").append(m.level).append(" &rarr; ").append(m.target).append("</b><br>")
+                .append(esc(m.benefit)).append("<br>").append(sub((m.target-m.level)+" levels remaining")).append("</td></tr></table>");
+        home.append("<p>").append(sub("Ranked by levels remaining. Other unlock requirements may apply.")).append("</p>");
+        String h=html(home.toString());
+        if(!h.equals(overviewText)) { replaceContent(overview,h); overviewText=h; }
+        StringBuilder b=new StringBuilder(section("BANK INSIGHTS"));
+        if(data.bank==null) b.append(sub("Open the main bank to capture its contents."));
+        else {
+            AccountData.Bank bank=data.bank;
+            b.append(metric("Estimated value",Planner.gp(bank.total)+" GP"))
+                .append(metric("Bank coins + tokens",Planner.gp(bank.cash)+" GP"))
+                .append("<p>").append(sub(bank.items.size()+" unique item IDs · "+bank.unpriced+" unpriced")).append("<br>")
+                .append(sub("Last snapshot: "+DateTimeFormatter.ofPattern("MMM d, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(bank.updated)))).append("</p>")
+                .append(section("MOST VALUABLE STACKS"));
+            int count=0;
+            for(AccountData.Stack item:bank.items) {
+                if(item.price<=0 || count++>=10) break;
+                b.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>").append(esc(item.name))
+                    .append("</b> &times; ").append(Planner.gp(item.quantity)).append("<br><span style='color:#85c99b;'>").append(Planner.gp(item.value())).append(" GP</span></td></tr></table>");
+            }
+            b.append("<p>").append(sub("RuneLite cached prices; excludes unpriced items and other storage. Not guaranteed sale value.")).append("</p>");
+        }
+        String bt=html(b.toString()); if(!bt.equals(bankText)) { replaceContent(bankView,bt); bankText=bt; }
+        StringBuilder sk=new StringBuilder(section("SKILLS")).append("<p>").append(sub("Live base levels · XP gained this login session")).append("</p>");
+        data.levels.forEach((skill,level) -> sk.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>").append(pretty(skill)).append("</b> &middot; ").append(level).append("<br>").append(sub(Planner.gp(data.xp.getOrDefault(skill,0))+" XP"+(data.sessionBySkill.getOrDefault(skill,0)>0?" · +"+Planner.gp(data.sessionBySkill.get(skill)):""))).append("</td></tr></table>"));
+        String st=html(sk.toString()); if(!st.equals(skillsText)) { replaceContent(skills,st); skillsText=st; }
+        renderPlan();
+    }
+    private void refreshFocus() {
+        if(current!=null && tabs.getSelectedComponent()==focus) focus.update(current,activeGoal,confirmations);
+    }
+    private void renderPlan() {
+        if(current==null || planChoice.getSelectedItem()==null) return;
+        Progression.Report report=Progression.assess((Progression.Target)planChoice.getSelectedItem(),current.levels,current.xp,confirmations);
+        StringBuilder p=new StringBuilder(section("SKILL REQUIREMENTS"))
+            .append(metric("Base-level requirements met",report.met+" / "+report.requirements.size()))
+            .append("<p>").append(sub(report.listedChecksMet()?"All listed checks met or manually confirmed. Not a guarantee of quest eligibility.":"Unknown levels and unconfirmed conditions are not counted as complete.")).append("</p>");
+        for(Progression.Requirement row:report.requirements) {
+            p.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>")
+                .append(pretty(row.skill)).append(" ").append(row.actual==null?"?":row.actual).append(" / ").append(row.required).append("</b><br>")
+                .append(sub(row.met()?"Met":row.actual==null?"Unknown":row.missingLevels()+" levels remaining"+(row.missingXp()==null?"":" · "+Planner.gp(row.missingXp())+" XP"))).append("</td></tr></table>");
+        }
+        p.append(metric("Manual prerequisites",report.confirmed+" / "+report.target.conditions.size()));
+        for(Progression.Condition c:report.target.conditions)
+            p.append("<p>").append(sub((confirmations.contains(c.id)?"Confirmed: ":"Unchecked: ")+c.label)).append("</p>");
+        p.append("<p>").append(sub(report.target.note+" Use the selector and checkbox to confirm requirements yourself.")).append("</p>");
+        String text=html(p.toString()); if(!text.equals(planText)) { replaceContent(roadmap,text); planText=text; }
+    }
+    private static String pretty(String s) { return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT); }
+    static String esc(String s) { return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;"); }
+}
