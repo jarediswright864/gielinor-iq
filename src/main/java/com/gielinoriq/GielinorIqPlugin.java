@@ -41,6 +41,7 @@ public class GielinorIqPlugin extends Plugin {
     private Planner.Goal goal;
     private AccountData.Skills skills;
     private Set<String> confirmations=Set.of();
+    private Set<Integer> wishlist=Set.of();
     private AccountData.Advisory advisory;
     private boolean profileReady, dataDirty, saveInFlight;
     private final LatestUiUpdate latestRender=new LatestUiUpdate(SwingUtilities::invokeLater);
@@ -56,7 +57,7 @@ public class GielinorIqPlugin extends Plugin {
         reader=new RuneLiteSnapshotReader(client,itemManager);
         questScanner=new QuestProgress.Scanner(RuneLiteSnapshotReader.questCatalog());
         if(repository==null) repository=new ProfileRepository(new AccountStore(new RuneLiteProfileStorage(getPluginDirectory())),executor);
-        panel=new GielinorIqPanel(this::requestGoal,this::requestConfirmations);
+        panel=new GielinorIqPanel(this::requestGoal,this::requestConfirmations,this::toggleWishlist);
         button=NavigationButton.builder().tooltip("Gielinor IQ").priority(8).icon(icon()).panel(panel).build();
         active=true;
         toolbar.addNavigation(button);
@@ -113,7 +114,7 @@ public class GielinorIqPlugin extends Plugin {
             repository.load(hash).whenComplete((saved,error) -> clientThread.invokeLater(() -> {
                 if(!active || generation!=token || !Objects.equals(account,hash)) return;
                 storageWritable=error==null;
-                if(error==null) { bank=saved.bank; goal=saved.goal; skills=saved.skills; confirmations=saved.confirmations; }
+                if(error==null) { bank=saved.bank; goal=saved.goal; skills=saved.skills; confirmations=saved.confirmations; wishlist=saved.wishlist; }
                 else storageWarning="Saved data could not be read; persistence disabled to protect your existing file.";
                 profileReady=true;
                 Planner.Goal loaded=goal; Set<String> confirmed=confirmations; post(() -> panel.setAccount(hash,loaded,confirmed));
@@ -147,7 +148,7 @@ public class GielinorIqPlugin extends Plugin {
         else { achievements=reader.achievements(); achievementWait=49; }
         ticks++;
         QuestProgress quests=questScanner.tick(reader::questState);
-        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests,achievements,membersWorld);
+        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests,achievements,membersWorld,wishlist);
         long current=hash, token=generation; String warning=saveStatus();
         GielinorIqPanel recipient=panel;
         latestRender.offer(() -> { if(active && panel==recipient && generation==token) recipient.render(current,data,warning); });
@@ -186,6 +187,17 @@ public class GielinorIqPlugin extends Plugin {
         });
     }
 
+    private void toggleWishlist(long expected,Integer item) {
+        clientThread.invoke(() -> {
+            if(!active || !Objects.equals(account,expected) || !profileReady ||
+                client.getGameState()!=GameState.LOGGED_IN || client.getAccountHash()!=expected || reader.temporaryWorld()) return;
+            Set<Integer> values=new HashSet<>(wishlist);
+            if(!values.remove(item)) values.add(item);
+            wishlist=GearPlanner.validWishlist(values);
+            dataDirty=true; persist(false);
+        });
+    }
+
     private String saveStatus() {
         if(!storageWarning.isEmpty()) return storageWarning;
         return dataDirty || saveInFlight ? "Local changes awaiting save." : "";
@@ -194,7 +206,7 @@ public class GielinorIqPlugin extends Plugin {
     private void persist(boolean finalFlush) {
         if(!storageWritable || account==null || !profileReady || (saveInFlight && !finalFlush)) return;
         final long id=account, token=generation;
-        AccountStore.Saved copy=new AccountStore.Saved(bank,goal,skills,confirmations);
+        AccountStore.Saved copy=new AccountStore.Saved(bank,goal,skills,confirmations,wishlist);
         dataDirty=false; saveInFlight=true;
         repository.save(id,copy).whenComplete((ignored,error) -> clientThread.invokeLater(() -> {
             if(!active || generation!=token || !Objects.equals(account,id)) return;
@@ -210,7 +222,7 @@ public class GielinorIqPlugin extends Plugin {
         if(dataDirty) persist(true);
         latestRender.clear();
         generation++;
-        account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
+        account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); wishlist=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
         if(questScanner!=null) questScanner.reset();
         resetAchievements(); lastWorldPause="";
         baseline.clear(); bankDirty=true; bankWasOpen=false; ticks=0; storageWarning=""; storageWritable=false;

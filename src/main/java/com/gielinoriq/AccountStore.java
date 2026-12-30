@@ -19,8 +19,13 @@ final class AccountStore {
         final Planner.Goal goal;
         final AccountData.Skills skills;
         final Set<String> confirmations;
+        final Set<Integer> wishlist;
         Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills) { this(bank,goal,skills,Set.of()); }
         Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills,Set<String> confirmations) {
+            this(bank,goal,skills,confirmations,Set.of());
+        }
+        Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills,Set<String> confirmations,Set<Integer> wishlist) {
+            this.wishlist=GearPlanner.validWishlist(wishlist);
             this.bank=bank; this.goal=goal; this.skills=skills; this.confirmations=Progression.validConfirmations(confirmations);
         }
     }
@@ -67,12 +72,17 @@ final class AccountStore {
             String list=p.getProperty("progression.confirmed","");
             if(list.length()>4096) throw new IllegalArgumentException("Too many checklist entries");
             if(!list.isEmpty()) confirmations.addAll(Arrays.asList(list.split(",")));
-            return new Saved(bank,goal,skills,confirmations);
+            Set<Integer> wishlist=new HashSet<>();
+            String wanted=p.getProperty("gear.wishlist","");
+            if(wanted.length()>4096) throw new IllegalArgumentException("Too many wishlist items");
+            if(!wanted.isEmpty()) for(String id:wanted.split(",")) wishlist.add(Integer.parseInt(id));
+            return new Saved(bank,goal,skills,confirmations,wishlist);
         } catch (RuntimeException e) { throw new IOException("Invalid account data",e); }
     }
     void save(long account, Saved saved) throws IOException {
         Properties p=new Properties(); p.setProperty("schema","3");
         p.setProperty("progression.confirmed",String.join(",",saved.confirmations));
+        p.setProperty("gear.wishlist",saved.wishlist.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         if(saved.bank!=null) {
             p.setProperty("bank.time",Long.toString(saved.bank.updated));
             p.setProperty("bank.count",Integer.toString(saved.bank.items.size()));

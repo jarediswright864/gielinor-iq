@@ -43,3 +43,10 @@ New synthetic checks cover journal-state precedence over old manual confirmation
 ## v0.5.0 regression coverage
 
 Synthetic account and proxy-client tests cover fixed journal reads, Karamja flags, unavailable reads, nonmember gating, partial counts, invalid collection totals, diary recommendations and dashboard privacy. Existing account storage, quest, advice, goal and sidebar regressions remain in the CI gate. Actual results are recorded by the pinned/current RuneLite GitHub Actions jobs. No live testing.
+
+## v0.6.0 Equipment Intelligence
+Synthetic checks cover curated ID uniqueness, official journal key existence, quest completion
+versus unknown status, membership, bank/worn ownership, missing snapshot, budget filtering,
+self-sufficient suppression of prices, untradeable items, wishlist isolation/persistence and UI
+callback/disabled state. Actual pinned/current API CI results are required before Hub submission.
+No OSRS login or game client startup.

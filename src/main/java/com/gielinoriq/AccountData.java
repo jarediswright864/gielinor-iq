@@ -52,7 +52,12 @@ final class AccountData {
         final String currentWeapon;
         final Map<Integer,Long> prices;
         final long priceUpdated;
+        final Map<GearPlanner.Slot,GearPlanner.Worn> slots;
         Advisory(Set<Integer> equipped,String currentWeapon,Map<Integer,Long> prices,long priceUpdated) {
+            this(equipped,currentWeapon,prices,priceUpdated,Map.of());
+        }
+        Advisory(Set<Integer> equipped,String currentWeapon,Map<Integer,Long> prices,long priceUpdated,Map<GearPlanner.Slot,GearPlanner.Worn> slots) {
+            this.slots=Map.copyOf(slots);
             this.equipped=equipped==null?null:Set.copyOf(equipped);
             this.currentWeapon=currentWeapon;
             this.prices=Map.copyOf(prices); this.priceUpdated=priceUpdated;
@@ -68,6 +73,7 @@ final class AccountData {
     final QuestProgress quests;
     final AchievementProgress achievements;
     final boolean membersWorld;
+    final Set<Integer> wishlist;
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill) {
         this(name,skills,bank,sessionBySkill,Set.of(),new Advisory(null,null,Map.of(),0));
     }
@@ -78,6 +84,10 @@ final class AccountData {
         this(name,skills,bank,sessionBySkill,confirmations,advisory,quests,AchievementProgress.EMPTY,false);
     }
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory,QuestProgress quests,AchievementProgress achievements,boolean membersWorld) {
+        this(name,skills,bank,sessionBySkill,confirmations,advisory,quests,achievements,membersWorld,Set.of());
+    }
+    AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory,QuestProgress quests,AchievementProgress achievements,boolean membersWorld,Set<Integer> wishlist) {
+        this.wishlist=GearPlanner.validWishlist(wishlist);
         this.confirmations=Set.copyOf(confirmations); this.advisory=advisory; this.quests=quests; this.achievements=achievements; this.membersWorld=membersWorld;
         this.name=name; this.levels=skills.levels; this.xp=skills.xp; this.skillUpdated=skills.updated; this.bank=bank;
         this.sessionBySkill=Collections.unmodifiableMap(new LinkedHashMap<>(sessionBySkill));

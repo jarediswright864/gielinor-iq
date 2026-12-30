@@ -98,3 +98,12 @@ Even a Plugin Hub acceptance is not an unconditional guarantee; rules and enforc
 - New direct getters: Client.getVarbitValue and Client.getVarpValue, confined to RuneLiteSnapshotReader; no writes, scripts, game input, external requests, user-provided IDs, other players or encounter cues. Verified named constants in RuneLite 1.13.10 [VarbitID](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/gameval/VarbitID.java), [VarPlayerID](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/gameval/VarPlayerID.java), and legacy [Varbits](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/Varbits.java).
 - Fixed 48 diary completion flags (Karamja legacy DONE flags included), six combat task counts by tier, CA_POINTS, COLLECTION_COUNT and COLLECTION_COUNT_MAX: 57 bounded local reads per refresh, every 50 valid game ticks after three settling ticks, normal members worlds only. Errors and invalid collection pairs are unknown, not zero. Client-reported values may be stale before opening the journals; no eligibility, task completion beyond these markers, or tier rewards are inferred.
 - Same fail-closed world policy, no new persistence fields, all transient observations reset on disconnect or account switch. No game launch, login or paid service. Independent Plugin Hub review required.
+
+## v0.6.0 review scope
+Equipment intelligence uses the existing worn container, canonical item IDs, existing quest journal
+snapshot and RuneLite's cached item prices. No additional Client getter names or game inputs.
+All advice is static by style/slot, not encounter-specific or ranked by DPS. The optional wishlist
+field is bounded to curated IDs, stored in the existing local profile and checked against the active
+account and regular-world state on edit. Paused/logged-out views hide account data. Older versions
+can read the schema but may drop the optional wishlist when resaving; do not downgrade to preserve it.
+No separate network, credentials, live test, or paid service.

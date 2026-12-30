@@ -36,24 +36,34 @@ final class RuneLiteSnapshotReader {
         ItemContainer worn=client.getItemContainer(net.runelite.api.gameval.InventoryID.WORN);
         Set<Integer> equipped=worn==null?null:new HashSet<>();
         String weapon=null;
+        Map<GearPlanner.Slot,GearPlanner.Worn> gear=new EnumMap<>(GearPlanner.Slot.class);
         if(worn!=null) {
             Item[] slots=worn.getItems();
-            for(Item item:slots) if(item.getId()>0 && item.getQuantity()>0) equipped.add(items.canonicalize(item.getId()));
-            int index=EquipmentInventorySlot.WEAPON.getSlotIdx();
-            if(index<slots.length && slots[index].getId()>0) weapon=items.getItemComposition(slots[index].getId()).getName();
-            if(weapon==null) weapon="None";
+            for(Item item:slots) if(item!=null && item.getId()>0 && item.getQuantity()>0) equipped.add(items.canonicalize(item.getId()));
+            for(GearPlanner.Slot slot:GearPlanner.Slot.values()) {
+                int index=EquipmentInventorySlot.valueOf(slot.name()).getSlotIdx();
+                if(index>=slots.length || slots[index]==null) continue;
+                Item item=slots[index];
+                gear.put(slot,item.getId()>0 && item.getQuantity()>0?
+                    new GearPlanner.Worn(items.canonicalize(item.getId()),items.getItemComposition(item.getId()).getName()):
+                    new GearPlanner.Worn(0,"Empty"));
+            }
+            GearPlanner.Worn main=gear.get(GearPlanner.Slot.WEAPON);
+            if(main!=null) weapon=main.name;
         }
         Map<Integer,Long> prices=previous==null?Map.of():previous.prices;
         long updated=previous==null?0:previous.priceUpdated;
         if(refreshPrices || previous==null) {
             Map<Integer,Long> fetched=new HashMap<>();
-            for(int id:EconomyAdvisor.priceIds()) {
+            Set<Integer> priceIds=new HashSet<>(EconomyAdvisor.priceIds());
+            priceIds.addAll(GearPlanner.priceIds());
+            for(int id:priceIds) {
                 long price=items.getItemPrice(id);
                 if(price>0) fetched.put(id,price);
             }
             prices=fetched; updated=System.currentTimeMillis();
         }
-        return new AccountData.Advisory(equipped,weapon,prices,updated);
+        return new AccountData.Advisory(equipped,weapon,prices,updated,gear);
     }
     static List<QuestProgress.Entry> questCatalog() {
         List<QuestProgress.Entry> entries=new ArrayList<>();

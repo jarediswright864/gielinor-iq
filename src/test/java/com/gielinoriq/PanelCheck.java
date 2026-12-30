@@ -11,7 +11,8 @@ public final class PanelCheck {
         SwingUtilities.invokeAndWait(() -> {
             AtomicReference<Planner.Goal> submitted=new AtomicReference<>();
             AtomicReference<Set<String>> checked=new AtomicReference<>();
-            GielinorIqPanel panel=new GielinorIqPanel((id,goal)->submitted.set(goal),(id,checks)->checked.set(checks));
+            AtomicReference<Integer> wanted=new AtomicReference<>();
+            GielinorIqPanel panel=new GielinorIqPanel((id,goal)->submitted.set(goal),(id,checks)->checked.set(checks),(id,item)->{if(id!=1) throw new AssertionError("Wishlist account mismatch"); wanted.set(item);});
             AccountData.Bank bank=new AccountData.Bank(System.currentTimeMillis(),java.util.List.of(new AccountData.Stack(995,"Coins",1000,1)));
             panel.setAccount(1,new Planner.Goal("Example",10000,500,1000));
             AccountData synthetic=new AccountData("Test player",new AccountData.Skills(1000,Map.of("SLAYER",80,"PRAYER",40,"FLETCHING",70,"ATTACK",60),Map.of("SLAYER",2000000,"PRAYER",50000,"FLETCHING",737627,"ATTACK",273742)),bank,Map.of("SLAYER",1500),Set.of(),new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(1333,15000L,4587,60000L,66,150L,1515,100L),System.currentTimeMillis()));
@@ -41,6 +42,13 @@ public final class PanelCheck {
             members.doClick(); self.doClick(); layout(panel);
             JTabbedPane adviceTabs=findType((Container)tabs.getSelectedComponent(),JTabbedPane.class);
             if(adviceTabs==null || adviceTabs.indexOfTab("Resources")<0) throw new AssertionError("Missing resource tab");
+            if(adviceTabs.indexOfTab("Wishlist")<0) throw new AssertionError("Missing Wishlist");
+            adviceTabs.setSelectedIndex(adviceTabs.indexOfTab("Wishlist"));
+            JButton toggle=find(panel,JButton.class,"Add / remove item");
+            if(toggle==null || !toggle.isEnabled()) throw new AssertionError("Wishlist control missing");
+            toggle.doClick();
+            if(!Integer.valueOf(1333).equals(wanted.get())) throw new AssertionError("Wishlist callback");
+            layout(panel); paint(panel);
             for(int i=0;i<tabs.getTabCount();i++) {
                 tabs.setSelectedIndex(i); layout(panel); paint(panel);
             }
@@ -70,8 +78,10 @@ public final class PanelCheck {
             if(!focusView.getText().contains("&lt;new goal&gt;")) throw new AssertionError("Goal change or HTML escaping");
             Map<String,QuestProgress.State> completed=new HashMap<>();
             for(QuestProgress.Entry e:RuneLiteSnapshotReader.questCatalog()) completed.put(e.key,QuestProgress.State.FINISHED);
-            AccountData endgame=new AccountData(synthetic.name,new AccountData.Skills(1000,synthetic.levels,synthetic.xp),bank,Map.of(),Set.of(),synthetic.advisory,new QuestProgress(RuneLiteSnapshotReader.questCatalog(),completed),new AchievementProgress(Map.of("Ardougne/Easy",true),Map.of("Easy",12),1234,100,1500),true);
+            AccountData endgame=new AccountData(synthetic.name,new AccountData.Skills(1000,synthetic.levels,synthetic.xp),bank,Map.of(),Set.of(),synthetic.advisory,new QuestProgress(RuneLiteSnapshotReader.questCatalog(),completed),new AchievementProgress(Map.of("Ardougne/Easy",true),Map.of("Easy",12),1234,100,1500),true,Set.of(4587));
             panel.render(1,endgame,"");
+            JEditorPane wishlistView=findType((Container)adviceTabs.getComponentAt(adviceTabs.indexOfTab("Wishlist")),JEditorPane.class);
+            if(!plainText(wishlistView).contains("Dragon scimitar")) throw new AssertionError("Saved wishlist not rendered");
             JEditorPane home=findType((Container)tabs.getComponentAt(tabs.indexOfTab("Home")),JEditorPane.class);
             if(home==null) throw new AssertionError("Missing Home dashboard");
             String visible=plainText(home);
@@ -83,7 +93,7 @@ public final class PanelCheck {
             filter.setSelectedItem(FocusPanel.Area.ENDGAME);
             if(!focusView.getText().contains("ENDGAME PROGRESSION")) throw new AssertionError("Endgame filter");
             panel.pause("Disconnected");
-            if(adjust.isEnabled() || save.isEnabled() || focusView.getText().contains("new goal")) throw new AssertionError("Paused controls or goal leakage");
+            if(toggle.isEnabled() || adjust.isEnabled() || save.isEnabled() || focusView.getText().contains("new goal")) throw new AssertionError("Paused controls or goal leakage");
             if(plainText(home).contains("1,234") || plainText(home).contains("100 / 1,500") || containsText(panel,"Test player") || containsText(panel,"<new goal>") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Paused account data visible");
             panel.render(1,synthetic,"");
             filter.setSelectedItem(FocusPanel.Area.SAVINGS);

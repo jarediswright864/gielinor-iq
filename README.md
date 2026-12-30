@@ -1,4 +1,4 @@
-# Gielinor IQ — Account Intelligence / 0.5.0
+# Gielinor IQ — Equipment Intelligence / 0.6.0
 
 A local-first account intelligence plugin for Old School RuneScape on RuneLite.
 This is a **developer preview**, not a published Plugin Hub entry. It is not affiliated with Jagex or RuneLite.
@@ -94,3 +94,13 @@ The project contains the plugin metadata and a standard-build declaration, using
 ## v0.5.0 Account Intelligence
 
 Home now shows observed 99s, quest entries, diary tiers, combat achievement points and collection log counts, with a local shortlist of next priorities. Focus > Endgame shows per-region diary tier states and combat task counts by tier. Diary priorities select a known incomplete region with the most completed tiers; skill priorities use XP gaps, not time. Combat and collection goals remain journal-review suggestions, not combat instructions or task eligibility estimates. No composite completion percentage is invented. These new counters are session-only, sampled every 50 valid game ticks after a short settling period, and are paused outside normal members worlds. Client-reported counters may be stale or unavailable until the game populates them; open the relevant journal normally if necessary. Existing account files and schema remain unchanged.
+
+## v0.6.0 Equipment Intelligence
+Advice → Gear: select a combat style and equipment slot, view current equipment,
+curated examples, listed skill/quest requirements, observed ownership and optional
+per-item acquisition budget. Advice → Wishlist: add/remove curated items, saved locally
+for the active character. Self-sufficient mode hides market prices and ignores the budget filter.
+The previous Focus weapon shortlist and Resource planner remain available. This is a
+reference, not a best-in-slot calculator or combat assistant. Some slots have no examples;
+banked and worn variants may not match the curated base IDs. No inventory or other storage
+is checked. Membership and self-sufficient controls remain manually selected.

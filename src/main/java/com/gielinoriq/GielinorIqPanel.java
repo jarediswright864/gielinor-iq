@@ -33,6 +33,9 @@ final class GielinorIqPanel extends PluginPanel {
     private String overviewText="",bankText="",skillsText="",planText="";
     GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal) { this(onGoal,(account,values)->{}); }
     GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal,BiConsumer<Long,Set<String>> onConfirm) {
+        this(onGoal,onConfirm,(account,item)->{});
+    }
+    GielinorIqPanel(BiConsumer<Long,Planner.Goal> onGoal,BiConsumer<Long,Set<String>> onConfirm,BiConsumer<Long,Integer> onWishlist) {
         setLayout(new BorderLayout(0,8));
         setBorder(new EmptyBorder(10,7,8,7));
         JPanel heading=column(); heading.setOpaque(false);
@@ -50,6 +53,7 @@ final class GielinorIqPanel extends PluginPanel {
         planControls.add(conditionChoice); planControls.add(confirmed);
         planPage.add(planControls,BorderLayout.NORTH);
         planPage.add(page(roadmap),BorderLayout.CENTER);
+        advisors.setWishlistListener(item->{if(account!=null && current!=null && !paused) onWishlist.accept(account,item);});
         tabs.addTab("Plan",planPage); tabs.addTab("Advice",advisors); tabs.addTab("Focus",focus);
         tabs.addChangeListener(e -> refreshFocus());
         planChoice.addActionListener(e -> { updateConditions(); renderPlan(); });

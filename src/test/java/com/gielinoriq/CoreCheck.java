@@ -182,6 +182,21 @@ public final class CoreCheck {
         check(plans.get(0).estimate.recipe==yew && plans.get(0).possible==25,"rank known bank material coverage");
         check(plans.stream().filter(m->m.estimate.recipe==ruby).findFirst().get().possible==1,"limiting material capacity");
         check(PersonalAdvisor.materials(full,100,false).stream().noneMatch(m->m.estimate.members),"members-only recipes gated");
+        check(GearPlanner.ENTRIES.stream().map(e->e.id).distinct().count()==GearPlanner.ENTRIES.size(),"unique curated item ids");
+        check(GearPlanner.ENTRIES.stream().filter(e->e.quest!=null).allMatch(e->RuneLiteSnapshotReader.questCatalog().stream().anyMatch(q->q.key.equals(e.quest))),"gear quest keys are official journal entries");
+        AccountData gearData=new AccountData("Synthetic gear",new AccountData.Skills(1000,Map.of("ATTACK",82,"DEFENCE",65),Map.of("ATTACK",0,"DEFENCE",0)),new AccountData.Bank(1000,List.of(new AccountData.Stack(1127,"Rune platebody",1,1))),Map.of(),Set.of(),new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(11832,5000L,26219,10000L),1000,Map.of(GearPlanner.Slot.WEAPON,new GearPlanner.Worn(4587,"Dragon scimitar"))),new QuestProgress(List.of(),Map.of("MONKEY_MADNESS_I",QuestProgress.State.FINISHED)),AchievementProgress.EMPTY,true,Set.of(4587));
+        List<GearPlanner.Result> body=GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.BODY,1000,true,false,false);
+        GearPlanner.Result rune=body.stream().filter(r->r.entry.id==1127).findFirst().orElseThrow();
+        check(rune.ownership==EquipmentAdvisor.Ownership.IN_BANK && !rune.checksMet() && rune.quest==QuestProgress.State.UNKNOWN,"unknown quest not completed even if owned");
+        check(GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.BODY,1000,true,false,true).stream().allMatch(r->r.budget==EquipmentAdvisor.BudgetStatus.OWNED||r.budget==EquipmentAdvisor.BudgetStatus.WITHIN_BUDGET),"budget filter");
+        check(GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.BODY,1000,true,true,true).size()==body.size(),"self mode ignores market filter");
+        check(GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.WEAPON,1000,true,true,false).stream().allMatch(r->r.price==null),"self mode suppresses prices");
+        GearPlanner.Result scim=GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.WEAPON,1000,true,false,false).stream().filter(r->r.entry.id==4587).findFirst().orElseThrow();
+        check(scim.checksMet() && scim.ownership==EquipmentAdvisor.Ownership.EQUIPPED,"completed quest and worn weapon");
+        check(gearData.advisory.slots.get(GearPlanner.Slot.WEAPON).id==4587 && !gearData.advisory.slots.containsKey(GearPlanner.Slot.BODY),"worn slot unknown not conflated with empty");
+        check(GearPlanner.evaluate(noBank,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.WEAPON,1000,true,false,false).stream().allMatch(r->r.ownership==EquipmentAdvisor.Ownership.UNKNOWN),"no bank is unknown");
+        check(!GearPlanner.priceIds().contains(10551),"untradeable torso has no market quote");
+        check(GearPlanner.evaluate(gearData,EquipmentAdvisor.Style.MELEE,GearPlanner.Slot.BODY,1000,false,false,false).stream().filter(r->r.entry.id==11832).allMatch(r->r.membersBlocked),"membership gate");
         Map<String,String> files=new java.util.concurrent.ConcurrentHashMap<>();
         AccountStore store=new AccountStore(new AccountStore.Storage() {
             public String read(String filename) { return files.get(filename); }
@@ -193,8 +208,9 @@ public final class CoreCheck {
             AccountStore.Saved loaded=store.load(5);
             check(loaded.bank.total==bank.total && loaded.goal.hours()==30,"round trip");
             check(loaded.skills.sameValues(skills) && loaded.skills.updated==1000,"skill persistence");
-            store.save(9,new AccountStore.Saved(bank,goal,skills,Set.of("ds2.0","unrecognized")));
+            store.save(9,new AccountStore.Saved(bank,goal,skills,Set.of("ds2.0","unrecognized"),Set.of(4587,10551,-1)));
             check(store.load(9).confirmations.equals(Set.of("ds2.0")) && store.load(5).confirmations.isEmpty(),"checklist persistence and isolation");
+            check(store.load(9).wishlist.equals(Set.of(4587,10551)) && store.load(5).wishlist.isEmpty(),"wishlist round-trip and account isolation");
             files.put("a.properties","schema=2\ngoal.name=Old\ngoal.target=100\ngoal.saved=5\ngoal.rate=1");
             check(store.load(10).goal.name.equals("Old") && store.load(10).confirmations.isEmpty(),"v2 profile migration");
             check(data.sessionXp==400,"session gain");

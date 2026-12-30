@@ -56,3 +56,9 @@ rooted Filepath API. This project has been developed using AI assistance.
 Offline checks: standard Gradle build against pinned RuneLite 1.13.10 and latest.release, targeting Java 11, synthetic core checks, headless Swing, rooted storage and heuristic source checks. Attach actual CI results before submission. Live client behavior remains unverified; no OSRS login was performed.
 
 Generated-by: ChatGPT
+
+## v0.6.0 intended update
+Update the existing manifest only after the source repository's pinned and latest-release CI jobs pass.
+Curated slot-based equipment options, read-only worn items, existing journal state, cached bank/price
+data, and local character wishlist. No automation, combat timing, menu changes, external API,
+additional Client getter names or live testing. Independent Plugin Hub review remains necessary.
