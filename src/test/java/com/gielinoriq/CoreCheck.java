@@ -122,6 +122,36 @@ public final class CoreCheck {
         check(!observed.allFinished() && observed.count(QuestProgress.State.UNKNOWN)>0,"unknown not complete");
         AccountData finished=new AccountData("Synthetic",new AccountData.Skills(1000,allLevels,allXp),testBank,Map.of(),Set.of(),full.advisory,observed);
         check(PersonalAdvisor.quests(finished,Set.of()).size()==1 && PersonalAdvisor.quests(finished,Set.of()).get(0).report.target.id.equals("ds2"),"finished and unknown targets excluded");
+        Map<String,Boolean> diary=new HashMap<>();
+        for(String t:AchievementProgress.TIERS) { diary.put(AchievementProgress.key("Ardougne",t),!t.equals("Elite")); diary.put(AchievementProgress.key("Falador",t),true); }
+        AchievementProgress a=new AchievementProgress(diary,Map.of("Easy",10),30,100,1500);
+        check(a.completedDiaries()==7 && a.nextDiaryRegion().equals("Ardougne") && a.nextDiaryTier("Ardougne").equals("Elite"),"diary known tier priority");
+        check(a.totalCombatTasks()==null,"partial combat count unknown");
+        int[] journalReads={0}; boolean[] memberWorld={true};
+        net.runelite.api.Client simulated=(net.runelite.api.Client)java.lang.reflect.Proxy.newProxyInstance(
+            net.runelite.api.Client.class.getClassLoader(),new Class<?>[]{net.runelite.api.Client.class},(proxy,method,args2)->{
+                switch(method.getName()) {
+                    case "getWorldType": return memberWorld[0]?EnumSet.of(net.runelite.api.WorldType.MEMBERS):EnumSet.noneOf(net.runelite.api.WorldType.class);
+                    case "getVarbitValue":
+                        journalReads[0]++;
+                        int id=(Integer)args2[0];
+                        if(id==net.runelite.api.gameval.VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE || id==net.runelite.api.gameval.VarbitID.ATJUN_EASY_DONE) return 1;
+                        if(id==net.runelite.api.gameval.VarbitID.FALADOR_DIARY_MEDIUM_COMPLETE) throw new IllegalStateException("unavailable");
+                        return 0;
+                    case "getVarpValue": journalReads[0]++; return (Integer)args2[0]==net.runelite.api.gameval.VarPlayerID.COLLECTION_COUNT_MAX?1500:100;
+                    default: throw new AssertionError("Unexpected client call "+method.getName());
+                }
+            });
+        RuneLiteSnapshotReader adapter=new RuneLiteSnapshotReader(simulated,null);
+        AchievementProgress sampled=adapter.achievements();
+        check(sampled.diaries.size()==47 && sampled.completedDiaries()==2 && sampled.collectionCount==100 && sampled.totalCombatTasks()==0 && journalReads[0]==57,"fixed journal reads, legacy Karamja, unknown exceptions");
+        memberWorld[0]=false;
+        check(adapter.achievements()==AchievementProgress.EMPTY && journalReads[0]==57,"no journal reads outside members worlds");
+        check(new AchievementProgress(Map.of(),Map.of(),null,100,0).collectionCount==null,"invalid collection maximum unknown");
+        check(AchievementProgress.EMPTY.nextDiaryRegion()==null && AchievementProgress.EMPTY.collectionCount==null,"no false priorities for unknown values");
+        AccountData dashboard=new AccountData("Synthetic",new AccountData.Skills(1000,allLevels,allXp),testBank,Map.of(),Set.of(),finished.advisory,observed,a,true);
+        check(AccountIntelligence.priorities(dashboard,true).stream().anyMatch(p->p.title.contains("Ardougne Elite")),"dashboard diary priority");
+        check(AccountIntelligence.priorities(dashboard,false).stream().noneMatch(p->p.title.contains("diary")||p.title.contains("collection")||p.title.contains("Dragon Slayer")),"nonmember priority gate");
         check(!Endgame.skills(finished).isEmpty() && Endgame.skills(finished).get(0).xpRemaining>0,"endgame XP remaining");
         check(RuneLiteSnapshotReader.pauseReason(Set.of("MEMBERS","LAST_MAN_STANDING")).contains("LMS"),"LMS reason");
         List<QuestProgress.Entry> catalog=RuneLiteSnapshotReader.questCatalog().subList(0,17);

@@ -3,6 +3,8 @@ package com.gielinoriq;
 import java.util.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.game.ItemManager;
 
 /** Game API adapter: must be called only on RuneLite's client thread. */
@@ -68,6 +70,47 @@ final class RuneLiteSnapshotReader {
                 default: return QuestProgress.State.UNKNOWN;
             }
         } catch(RuntimeException ex) { return QuestProgress.State.UNKNOWN; }
+    }
+    private static final int[][] DIARY_BITS={
+        {VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE, VarbitID.ARDOUGNE_DIARY_MEDIUM_COMPLETE, VarbitID.ARDOUGNE_DIARY_HARD_COMPLETE, VarbitID.ARDOUGNE_DIARY_ELITE_COMPLETE},
+        {VarbitID.DESERT_DIARY_EASY_COMPLETE, VarbitID.DESERT_DIARY_MEDIUM_COMPLETE, VarbitID.DESERT_DIARY_HARD_COMPLETE, VarbitID.DESERT_DIARY_ELITE_COMPLETE},
+        {VarbitID.FALADOR_DIARY_EASY_COMPLETE, VarbitID.FALADOR_DIARY_MEDIUM_COMPLETE, VarbitID.FALADOR_DIARY_HARD_COMPLETE, VarbitID.FALADOR_DIARY_ELITE_COMPLETE},
+        {VarbitID.FREMENNIK_DIARY_EASY_COMPLETE, VarbitID.FREMENNIK_DIARY_MEDIUM_COMPLETE, VarbitID.FREMENNIK_DIARY_HARD_COMPLETE, VarbitID.FREMENNIK_DIARY_ELITE_COMPLETE},
+        {VarbitID.KANDARIN_DIARY_EASY_COMPLETE, VarbitID.KANDARIN_DIARY_MEDIUM_COMPLETE, VarbitID.KANDARIN_DIARY_HARD_COMPLETE, VarbitID.KANDARIN_DIARY_ELITE_COMPLETE},
+        {VarbitID.ATJUN_EASY_DONE, VarbitID.ATJUN_MED_DONE, VarbitID.ATJUN_HARD_DONE, VarbitID.KARAMJA_DIARY_ELITE_COMPLETE},
+        {VarbitID.KOUREND_DIARY_EASY_COMPLETE, VarbitID.KOUREND_DIARY_MEDIUM_COMPLETE, VarbitID.KOUREND_DIARY_HARD_COMPLETE, VarbitID.KOUREND_DIARY_ELITE_COMPLETE},
+        {VarbitID.LUMBRIDGE_DIARY_EASY_COMPLETE, VarbitID.LUMBRIDGE_DIARY_MEDIUM_COMPLETE, VarbitID.LUMBRIDGE_DIARY_HARD_COMPLETE, VarbitID.LUMBRIDGE_DIARY_ELITE_COMPLETE},
+        {VarbitID.MORYTANIA_DIARY_EASY_COMPLETE, VarbitID.MORYTANIA_DIARY_MEDIUM_COMPLETE, VarbitID.MORYTANIA_DIARY_HARD_COMPLETE, VarbitID.MORYTANIA_DIARY_ELITE_COMPLETE},
+        {VarbitID.VARROCK_DIARY_EASY_COMPLETE, VarbitID.VARROCK_DIARY_MEDIUM_COMPLETE, VarbitID.VARROCK_DIARY_HARD_COMPLETE, VarbitID.VARROCK_DIARY_ELITE_COMPLETE},
+        {VarbitID.WESTERN_DIARY_EASY_COMPLETE, VarbitID.WESTERN_DIARY_MEDIUM_COMPLETE, VarbitID.WESTERN_DIARY_HARD_COMPLETE, VarbitID.WESTERN_DIARY_ELITE_COMPLETE},
+        {VarbitID.WILDERNESS_DIARY_EASY_COMPLETE, VarbitID.WILDERNESS_DIARY_MEDIUM_COMPLETE, VarbitID.WILDERNESS_DIARY_HARD_COMPLETE, VarbitID.WILDERNESS_DIARY_ELITE_COMPLETE}
+    };
+    private static final int[] COMBAT_BITS={VarbitID.CA_TOTAL_TASKS_COMPLETED_EASY,VarbitID.CA_TOTAL_TASKS_COMPLETED_MEDIUM,
+        VarbitID.CA_TOTAL_TASKS_COMPLETED_HARD,VarbitID.CA_TOTAL_TASKS_COMPLETED_ELITE,VarbitID.CA_TOTAL_TASKS_COMPLETED_MASTER,VarbitID.CA_TOTAL_TASKS_COMPLETED_GRANDMASTER};
+    boolean membersWorld() {
+        Set<WorldType> types=client.getWorldType();
+        return types!=null && types.contains(WorldType.MEMBERS);
+    }
+    AchievementProgress achievements() {
+        if(!membersWorld()) return AchievementProgress.EMPTY;
+        Map<String,Boolean> diaries=new LinkedHashMap<>();
+        for(int r=0;r<DIARY_BITS.length;r++) for(int t=0;t<DIARY_BITS[r].length;t++) {
+            Integer v=readBit(DIARY_BITS[r][t]);
+            if(v!=null && (v==0 || v==1)) diaries.put(AchievementProgress.key(AchievementProgress.REGIONS.get(r),AchievementProgress.TIERS.get(t)),v==1);
+        }
+        Map<String,Integer> combat=new LinkedHashMap<>();
+        for(int i=0;i<COMBAT_BITS.length;i++) {
+            Integer v=readBit(COMBAT_BITS[i]);
+            if(v!=null && v>=0) combat.put(AchievementProgress.COMBAT_TIERS.get(i),v);
+        }
+        Integer points=readBit(VarbitID.CA_POINTS);
+        Integer count=null,max=null;
+        try { count=client.getVarpValue(VarPlayerID.COLLECTION_COUNT); max=client.getVarpValue(VarPlayerID.COLLECTION_COUNT_MAX); }
+        catch(RuntimeException ex) { count=null; max=null; }
+        return new AchievementProgress(diaries,combat,points!=null&&points>=0?points:null,count,max);
+    }
+    private Integer readBit(int id) {
+        try { return client.getVarbitValue(id); } catch(RuntimeException ex) { return null; }
     }
     boolean temporaryWorld() { return worldPauseReason()!=null; }
     String worldPauseReason() {

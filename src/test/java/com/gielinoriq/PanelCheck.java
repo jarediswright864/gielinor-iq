@@ -70,8 +70,9 @@ public final class PanelCheck {
             if(!focusView.getText().contains("&lt;new goal&gt;")) throw new AssertionError("Goal change or HTML escaping");
             Map<String,QuestProgress.State> completed=new HashMap<>();
             for(QuestProgress.Entry e:RuneLiteSnapshotReader.questCatalog()) completed.put(e.key,QuestProgress.State.FINISHED);
-            AccountData endgame=new AccountData(synthetic.name,new AccountData.Skills(1000,synthetic.levels,synthetic.xp),bank,Map.of(),Set.of(),synthetic.advisory,new QuestProgress(RuneLiteSnapshotReader.questCatalog(),completed));
+            AccountData endgame=new AccountData(synthetic.name,new AccountData.Skills(1000,synthetic.levels,synthetic.xp),bank,Map.of(),Set.of(),synthetic.advisory,new QuestProgress(RuneLiteSnapshotReader.questCatalog(),completed),new AchievementProgress(Map.of("Ardougne/Easy",true),Map.of("Easy",12),1234,100,1500),true);
             panel.render(1,endgame,"");
+            if(!containsText(panel,"ACCOUNT INTELLIGENCE") || !containsText(panel,"1,234") || !containsText(panel,"100 / 1,500")) throw new AssertionError("Dashboard journal metrics missing");
             tabs.setSelectedIndex(tabs.indexOfTab("Plan"));
             plan.setSelectedIndex(0);
             if(confirm.isEnabled() || !containsText(panel,"No prerequisite checks needed") || !containsText(panel,"ENDGAME PROGRESSION")) throw new AssertionError("Completed quests still ask prerequisite questions");
@@ -80,7 +81,7 @@ public final class PanelCheck {
             if(!focusView.getText().contains("ENDGAME PROGRESSION")) throw new AssertionError("Endgame filter");
             panel.pause("Disconnected");
             if(adjust.isEnabled() || save.isEnabled() || focusView.getText().contains("new goal")) throw new AssertionError("Paused controls or goal leakage");
-            if(containsText(panel,"Test player") || containsText(panel,"<new goal>") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Paused account data visible");
+            if(containsText(panel,"1,234") || containsText(panel,"100 / 1,500") || containsText(panel,"Test player") || containsText(panel,"<new goal>") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Paused account data visible");
             panel.render(1,synthetic,"");
             filter.setSelectedItem(FocusPanel.Area.SAVINGS);
             if(!focusView.getText().contains("&lt;new goal&gt;") || !save.isEnabled()) throw new AssertionError("Same account recovery");

@@ -1,4 +1,4 @@
-# Safety-first release gate — Gielinor IQ v0.4.3
+# Safety-first release gate — Gielinor IQ v0.5.0
 Reviewed 2026-12-29
 
 ## Non-negotiable scope
@@ -22,7 +22,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
   and uses only rooted Filepath methods, with capped reads and atomic replacement where
   supported. No Filepath.Unchecked in production.
 - **Standard enablement:** Following Plugin Hub bot feedback on PR #23433, the descriptor uses standard RuneLite enablement after explicit installation. No game input or OSRS login was used to test. Do not install the unapproved build.
-- **API boundary:** production code calls only the eight Client getters identified by
+- **API boundary:** pre-v0.5.0 production code called only the eight Client getters identified by
   SafetyCheck. ClientThread.invoke schedules read-only code and local goal state processing,
   not game input. ItemManager is used to read item definitions and cached prices.
 - **Privacy:** no separate network client or server; the only identifier stored in path names
@@ -89,6 +89,12 @@ Even a Plugin Hub acceptance is not an unconditional guarantee; rules and enforc
 
 - Verified RuneLite 1.13.10 and current source: [Quest.java](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/Quest.java) exposes `Quest.getState(Client)`. Its implementation uses the client-side `QUEST_STATUS_GET` query script and reads the result stack. This plugin does not call scripts directly or send input/packets. This new indirect call is explicitly disclosed for maintainer review.
 - The journal is read on the client thread, at most eight entries per game tick, after three settling ticks. Once a full pass has been attempted the next pass waits 100 ticks. Exceptions produce unknown states; a partial pass is not published. The transient scan resets on disconnect, invalid observations, account change, restricted worlds, or shutdown. No new file or schema fields.
-- Existing eight direct Client getters remain the only direct Client methods. The world allowlist is unchanged; LMS and all unreviewed world flags stay paused, with clearer reasons. No world switching.
+- At v0.4.3 the existing eight direct Client getters remained the only direct Client methods. The world allowlist is unchanged; LMS and all unreviewed world flags stay paused, with clearer reasons. No world switching.
 - Endgame is static planning based on observed skill levels and XP. Diary, combat achievement and collection log suggestions are explicitly manual, not inferred progress.
 - Official references: [Jagex third-party client guidelines](https://secure.runescape.com/m=news/third-party-client-guidelines?oldschool=1), [RuneLite rejected features](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features), [Plugin Hub submission requirements](https://github.com/runelite/plugin-hub). Compliance by design is not a guarantee of approval or zero account risk. No live account testing; only approved versions should be used.
+
+## v0.5.0 Account Intelligence API review
+
+- New direct getters: Client.getVarbitValue and Client.getVarpValue, confined to RuneLiteSnapshotReader; no writes, scripts, game input, external requests, user-provided IDs, other players or encounter cues. Verified named constants in RuneLite 1.13.10 [VarbitID](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/gameval/VarbitID.java), [VarPlayerID](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/gameval/VarPlayerID.java), and legacy [Varbits](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/Varbits.java).
+- Fixed 48 diary completion flags (Karamja legacy DONE flags included), six combat task counts by tier, CA_POINTS, COLLECTION_COUNT and COLLECTION_COUNT_MAX: 57 bounded local reads per refresh, every 50 valid game ticks after three settling ticks, normal members worlds only. Errors and invalid collection pairs are unknown, not zero. Client-reported values may be stale before opening the journals; no eligibility, task completion beyond these markers, or tier rewards are inferred.
+- Same fail-closed world policy, no new persistence fields, all transient observations reset on disconnect or account switch. No game launch, login or paid service. Independent Plugin Hub review required.

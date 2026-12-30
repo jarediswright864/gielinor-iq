@@ -33,6 +33,8 @@ public class GielinorIqPlugin extends Plugin {
     private ProfileRepository repository;
     private RuneLiteSnapshotReader reader;
     private QuestProgress.Scanner questScanner;
+    private AchievementProgress achievements=AchievementProgress.EMPTY;
+    private int achievementWait=3;
     private String lastWorldPause="";
     private Long account;
     private AccountData.Bank bank;
@@ -73,7 +75,7 @@ public class GielinorIqPlugin extends Plugin {
             flushAndClear();
             post(() -> panel.showOffline("Log in to view your account."));
         } else if(event.getGameState()!=GameState.LOGGED_IN) {
-            questScanner.reset();
+            questScanner.reset(); resetAchievements();
             latestRender.clear();
             post(() -> panel.pause("Waiting for game connection..."));
         }
@@ -86,7 +88,7 @@ public class GielinorIqPlugin extends Plugin {
     @Subscribe public void onGameTick(GameTick event) {
         if(!active || client.getGameState()!=GameState.LOGGED_IN) return;
         if(client.getLocalPlayer()==null) {
-            questScanner.reset();
+            questScanner.reset(); resetAchievements();
             if(!unavailableShown) { latestRender.clear(); post(() -> panel.pause("Waiting for account data.")); unavailableShown=true; }
             return;
         }
@@ -119,7 +121,7 @@ public class GielinorIqPlugin extends Plugin {
         }
         if(!profileReady) return;
         AccountData.Skills observed=reader.skills();
-        if(observed==null) { questScanner.reset(); latestRender.clear(); post(() -> panel.pause("Waiting for valid skill data.")); return; }
+        if(observed==null) { questScanner.reset(); resetAchievements(); latestRender.clear(); post(() -> panel.pause("Waiting for valid skill data.")); return; }
         if(!observed.sameValues(skills)) { skills=observed; dataDirty=true; }
         Map<String,Integer> gained=new LinkedHashMap<>();
         for(Map.Entry<String,Integer> e:observed.xp.entrySet()) {
@@ -139,13 +141,19 @@ public class GielinorIqPlugin extends Plugin {
         bankWasOpen=open;
         if(dataDirty && ticks%10==0) persist(false);
         if(advisory==null || ticks%10==0) advisory=reader.advisory(advisory,ticks%50==0);
+        boolean membersWorld=reader.membersWorld();
+        if(!membersWorld) resetAchievements();
+        else if(achievementWait>0) achievementWait--;
+        else { achievements=reader.achievements(); achievementWait=49; }
         ticks++;
         QuestProgress quests=questScanner.tick(reader::questState);
-        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests);
+        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests,achievements,membersWorld);
         long current=hash, token=generation; String warning=saveStatus();
         GielinorIqPanel recipient=panel;
         latestRender.offer(() -> { if(active && panel==recipient && generation==token) recipient.render(current,data,warning); });
     }
+
+    private void resetAchievements() { achievements=AchievementProgress.EMPTY; achievementWait=3; }
 
     private boolean sameBank(AccountData.Bank a,AccountData.Bank b) {
         if(a==null || a.items.size()!=b.items.size()) return false;
@@ -203,7 +211,8 @@ public class GielinorIqPlugin extends Plugin {
         latestRender.clear();
         generation++;
         account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
-        if(questScanner!=null) questScanner.reset(); lastWorldPause="";
+        if(questScanner!=null) questScanner.reset();
+        resetAchievements(); lastWorldPause="";
         baseline.clear(); bankDirty=true; bankWasOpen=false; ticks=0; storageWarning=""; storageWritable=false;
     }
 

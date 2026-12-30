@@ -9,7 +9,7 @@ import java.util.regex.*;
 public final class SafetyCheck {
     private static final Set<String> CLIENT_READS=Set.of(
         "getAccountHash","getGameState","getLocalPlayer","getRealSkillLevel",
-        "getSkillExperience","getWorldType","getWidget","getItemContainer"
+        "getSkillExperience","getWorldType","getWidget","getItemContainer","getVarbitValue","getVarpValue"
     );
     private static final Pattern CLIENT_CALL=Pattern.compile("\\bclient\\s*\\.\\s*(\\w+)\\s*\\(");
     private static final Pattern FORBIDDEN=Pattern.compile(
@@ -37,6 +37,8 @@ public final class SafetyCheck {
                 while(calls.find()) {
                     String method=calls.group(1);
                     if(!CLIENT_READS.contains(method)) throw new AssertionError(file+": review game client API "+method);
+                    if((method.equals("getVarbitValue")||method.equals("getVarpValue")) && !file.getFileName().toString().equals("RuneLiteSnapshotReader.java"))
+                        throw new AssertionError("Achievement reads must remain in adapter");
                     reads.add(method);
                 }
             }

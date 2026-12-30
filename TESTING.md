@@ -39,3 +39,7 @@ Removed the disabled-by-default descriptor override requested by the RuneLite bo
 ## v0.4.3 Intelligent Progression regression coverage
 
 New synthetic checks cover journal-state precedence over old manual confirmations, manual fallback, completed/unknown target exclusion, bounded scan and reset, LMS pause reason, XP to 99 and completed-target/endgame sidebar rendering. The local Gradle wrapper cannot download its distribution in this environment; use GitHub Actions for compilation against actual pinned/current RuneLite libraries and all four offline suites. This is not live-game testing or official approval.
+
+## v0.5.0 regression coverage
+
+Synthetic account and proxy-client tests cover fixed journal reads, Karamja flags, unavailable reads, nonmember gating, partial counts, invalid collection totals, diary recommendations and dashboard privacy. Existing account storage, quest, advice, goal and sidebar regressions remain in the CI gate. Actual results are recorded by the pinned/current RuneLite GitHub Actions jobs. No live testing.

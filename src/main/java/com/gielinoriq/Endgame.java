@@ -2,7 +2,7 @@ package com.gielinoriq;
 
 import java.util.*;
 
-/** Static endgame planning; never infers achievement or collection completion. */
+/** Static skill endgame planning; never infers achievement or collection completion. */
 final class Endgame {
     private Endgame() {}
     static final class SkillGoal {

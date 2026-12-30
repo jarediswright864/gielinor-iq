@@ -194,7 +194,14 @@ final class GielinorIqPanel extends PluginPanel {
         current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus();
         accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>"); accountLabel.setToolTipText(data.name);
         status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
-        StringBuilder home=new StringBuilder(section("ACCOUNT OVERVIEW"))
+        StringBuilder home=new StringBuilder(section("ACCOUNT INTELLIGENCE"))
+            .append(accountProgress(data))
+            .append(section("RECOMMENDED PRIORITIES"));
+        java.util.List<AccountIntelligence.Priority> priorities=AccountIntelligence.priorities(data,data.membersWorld);
+        if(priorities.isEmpty()) home.append(sub("No verified opportunities in the current planner. Check Plan and Focus."));
+        for(AccountIntelligence.Priority p:priorities) home.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>"+esc(p.title)+"</b><br>"+sub(p.reason)+"</td></tr></table>");
+        home.append("<p>").append(sub("Planning suggestions, not eligibility or training-time estimates.")).append("</p>")
+            .append(section("ACCOUNT OVERVIEW"))
             .append(metric("Total level",Planner.gp(data.totalLevel())))
             .append(metric("Session XP","+"+Planner.gp(data.sessionXp)))
             .append("<p>").append(sub("Lifetime XP: "+Planner.gp(data.totalXp()))).append("</p>")
@@ -283,11 +290,41 @@ final class GielinorIqPanel extends PluginPanel {
         if(next.isEmpty()) b.append("<p>").append(sub("All observed skills are at least 99. Check in-game max cape eligibility.")).append("</p>");
         for(Endgame.SkillGoal g:next.subList(0,Math.min(5,next.size())))
             b.append("<p><b>").append(pretty(g.skill)).append(" ").append(g.level).append(" → 99</b><br>").append(sub(Planner.gp(g.xpRemaining)+" XP remaining")).append("</p>");
-        b.append(section("OTHER GOALS"))
-            .append("<p><b>Achievement diaries</b><br>").append(sub("Review remaining diary tiers in the in-game journal.")).append("</p>")
-            .append("<p><b>Combat achievements</b><br>").append(sub("Choose your next tier from the in-game tasks.")).append("</p>")
-            .append("<p><b>Collection log</b><br>").append(sub("Pick a collection to work toward in the in-game log.")).append("</p>")
-            .append(sub("These are manual planning ideas; diary, combat achievement and collection completion are not read."));
+        b.append(achievementDetails(data));
+        return b.toString();
+    }
+    static String accountProgress(AccountData data) {
+        AchievementProgress a=data.achievements;
+        long maxed=data.levels.values().stream().filter(v->v>=99).count();
+        StringBuilder b=new StringBuilder(metric("Observed skills at 99",maxed+" / "+data.levels.size()));
+        if(data.quests.catalog.isEmpty()) b.append(metric("Quest journal","Reading..."));
+        else b.append(metric("Quest entries complete",data.quests.count(QuestProgress.State.FINISHED)+" / "+data.quests.catalog.size()))
+            .append(sub(data.quests.count(QuestProgress.State.UNKNOWN)+" unknown entries"));
+        b.append(metric("Diary tiers reported complete",a.diaries.isEmpty()?"Unknown":a.completedDiaries()+" / 48"));
+        if(!a.diaries.isEmpty() && a.diaries.size()<48) b.append(sub((48-a.diaries.size())+" unknown tiers"));
+        b.append(metric("Combat achievement points",a.combatPoints==null?"Unknown":Planner.gp(a.combatPoints)));
+        b.append(metric("Collection log",a.collectionCount==null?"Unknown":Planner.gp(a.collectionCount)+" / "+Planner.gp(a.collectionMax)));
+        b.append("<p>").append(sub(data.membersWorld?"Client-reported journal counters. Open the in-game journals if values seem stale.":"Diary, combat and collection counters are paused outside members worlds.")).append("</p>");
+        return b.toString();
+    }
+    static String achievementDetails(AccountData data) {
+        AchievementProgress a=data.achievements;
+        StringBuilder b=new StringBuilder(section("ACHIEVEMENT DIARIES"));
+        if(a.diaries.isEmpty()) b.append(sub("Diary data unavailable."));
+        else for(String region:AchievementProgress.REGIONS) {
+            b.append("<p><b>").append(esc(region)).append("</b> ").append(a.completedIn(region)).append(" / 4<br>");
+            for(String tier:AchievementProgress.TIERS) {
+                Boolean state=a.diaries.get(AchievementProgress.key(region,tier));
+                b.append(sub(tier+": "+(state==null?"Unknown":state?"Complete":"Not marked complete"))).append("<br>");
+            }
+            b.append("</p>");
+        }
+        b.append(section("COMBAT ACHIEVEMENTS"));
+        if(a.combatPoints==null) b.append(sub("Points unavailable."));
+        else b.append(metric("Client-reported points",Planner.gp(a.combatPoints)));
+        for(String tier:AchievementProgress.COMBAT_TIERS) b.append("<p>").append(sub(tier+": "+(a.combatTasks.containsKey(tier)?a.combatTasks.get(tier)+" tasks complete":"Unknown"))).append("</p>");
+        b.append(section("COLLECTION LOG")).append(a.collectionCount==null?sub("Collection count unavailable. Open the log in-game."):metric("Entries reported",a.collectionCount+" / "+a.collectionMax));
+        b.append("<p>").append(sub("Counters are read-only. No diary task requirements, combat tier eligibility or individual collection items are inferred.")).append("</p>");
         return b.toString();
     }
     private static String pretty(String s) { return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT); }
