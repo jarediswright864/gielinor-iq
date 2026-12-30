@@ -43,8 +43,11 @@ final class PersonalAdvisor {
     }
     static List<Quest> quests(AccountData data,Set<String> confirmations) {
         List<Quest> list=new ArrayList<>();
-        for(Progression.Target target:Progression.TARGETS)
-            list.add(new Quest(Progression.assess(target,data.levels,data.xp,confirmations)));
+        for(Progression.Target target:Progression.TARGETS) {
+            QuestProgress.State state=Progression.state(target,data.quests);
+            if(state==QuestProgress.State.NOT_STARTED || state==QuestProgress.State.IN_PROGRESS)
+                list.add(new Quest(Progression.assess(target,data.levels,data.xp,confirmations,data.quests)));
+        }
         // Rank known totals by XP gap, not by time or guaranteed quest eligibility.
         list.sort(Comparator.comparing((Quest q)->q.xpRemaining==null)
             .thenComparingLong(q->q.xpRemaining==null?Long.MAX_VALUE:q.xpRemaining)

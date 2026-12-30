@@ -32,6 +32,8 @@ public class GielinorIqPlugin extends Plugin {
     private NavigationButton button;
     private ProfileRepository repository;
     private RuneLiteSnapshotReader reader;
+    private QuestProgress.Scanner questScanner;
+    private String lastWorldPause="";
     private Long account;
     private AccountData.Bank bank;
     private Planner.Goal goal;
@@ -50,6 +52,7 @@ public class GielinorIqPlugin extends Plugin {
 
     @Override protected void startUp() throws java.io.IOException {
         reader=new RuneLiteSnapshotReader(client,itemManager);
+        questScanner=new QuestProgress.Scanner(RuneLiteSnapshotReader.questCatalog());
         if(repository==null) repository=new ProfileRepository(new AccountStore(new RuneLiteProfileStorage(getPluginDirectory())),executor);
         panel=new GielinorIqPanel(this::requestGoal,this::requestConfirmations);
         button=NavigationButton.builder().tooltip("Gielinor IQ").priority(8).icon(icon()).panel(panel).build();
@@ -70,6 +73,7 @@ public class GielinorIqPlugin extends Plugin {
             flushAndClear();
             post(() -> panel.showOffline("Log in to view your account."));
         } else if(event.getGameState()!=GameState.LOGGED_IN) {
+            questScanner.reset();
             latestRender.clear();
             post(() -> panel.pause("Waiting for game connection..."));
         }
@@ -82,13 +86,15 @@ public class GielinorIqPlugin extends Plugin {
     @Subscribe public void onGameTick(GameTick event) {
         if(!active || client.getGameState()!=GameState.LOGGED_IN) return;
         if(client.getLocalPlayer()==null) {
+            questScanner.reset();
             if(!unavailableShown) { latestRender.clear(); post(() -> panel.pause("Waiting for account data.")); unavailableShown=true; }
             return;
         }
         // Do not mix temporary game modes into a main-game account snapshot.
-        if(reader.temporaryWorld()) {
+        String pause=reader.worldPauseReason();
+        if(pause!=null) {
             if(account!=null) flushAndClear();
-            if(!unavailableShown) { post(() -> panel.showOffline("Temporary world mode: tracking paused.")); unavailableShown=true; }
+            if(!unavailableShown || !pause.equals(lastWorldPause)) { post(() -> panel.showOffline(pause)); unavailableShown=true; lastWorldPause=pause; }
             return;
         }
         long hash=client.getAccountHash();
@@ -113,7 +119,7 @@ public class GielinorIqPlugin extends Plugin {
         }
         if(!profileReady) return;
         AccountData.Skills observed=reader.skills();
-        if(observed==null) { latestRender.clear(); post(() -> panel.pause("Waiting for valid skill data.")); return; }
+        if(observed==null) { questScanner.reset(); latestRender.clear(); post(() -> panel.pause("Waiting for valid skill data.")); return; }
         if(!observed.sameValues(skills)) { skills=observed; dataDirty=true; }
         Map<String,Integer> gained=new LinkedHashMap<>();
         for(Map.Entry<String,Integer> e:observed.xp.entrySet()) {
@@ -134,7 +140,8 @@ public class GielinorIqPlugin extends Plugin {
         if(dataDirty && ticks%10==0) persist(false);
         if(advisory==null || ticks%10==0) advisory=reader.advisory(advisory,ticks%50==0);
         ticks++;
-        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory);
+        QuestProgress quests=questScanner.tick(reader::questState);
+        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests);
         long current=hash, token=generation; String warning=saveStatus();
         GielinorIqPanel recipient=panel;
         latestRender.offer(() -> { if(active && panel==recipient && generation==token) recipient.render(current,data,warning); });
@@ -196,6 +203,7 @@ public class GielinorIqPlugin extends Plugin {
         latestRender.clear();
         generation++;
         account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
+        if(questScanner!=null) questScanner.reset(); lastWorldPause="";
         baseline.clear(); bankDirty=true; bankWasOpen=false; ticks=0; storageWarning=""; storageWritable=false;
     }
 

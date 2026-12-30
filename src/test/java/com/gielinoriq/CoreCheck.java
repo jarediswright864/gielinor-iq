@@ -108,10 +108,34 @@ public final class CoreCheck {
         allLevels.put("MAGIC",75);allLevels.put("PRAYER",42);allLevels.put("FLETCHING",70);
         allLevels.forEach((skill,level)->allXp.put(skill,Progression.xpForLevel(level)));
         AccountData full=new AccountData("Synthetic",new AccountData.Skills(1000,allLevels,allXp),testBank,Map.of(),Set.of("sote.0","sote.1"),
-            new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(1333,15000L,4151,2000000L),1000));
+            new AccountData.Advisory(Set.of(4587),"Dragon scimitar",Map.of(1333,15000L,4151,2000000L),1000),new QuestProgress(RuneLiteSnapshotReader.questCatalog(),Map.of("SONG_OF_THE_ELVES",QuestProgress.State.NOT_STARTED,"DRAGON_SLAYER_II",QuestProgress.State.NOT_STARTED,"MONKEY_MADNESS_II",QuestProgress.State.NOT_STARTED,"SINS_OF_THE_FATHER",QuestProgress.State.NOT_STARTED)));
         List<PersonalAdvisor.Quest> questRanks=PersonalAdvisor.quests(full,full.confirmations);
         check(questRanks.size()==4 && questRanks.get(0).report.target.id.equals("sote") && questRanks.get(0).xpRemaining==0,"quest tie prefers confirmed prerequisites");
-        check(PersonalAdvisor.quests(data,Set.of()).stream().allMatch(q->q.xpRemaining==null),"partial profiles not ranked as zero gap");
+        check(PersonalAdvisor.quests(data,Set.of()).isEmpty(),"unknown target states not recommended");
+        QuestProgress observed=new QuestProgress(RuneLiteSnapshotReader.questCatalog(),Map.of(
+            "SONG_OF_THE_ELVES",QuestProgress.State.FINISHED,"MOURNINGS_END_PART_II",QuestProgress.State.FINISHED,
+            "MAKING_HISTORY",QuestProgress.State.NOT_STARTED,"DRAGON_SLAYER_II",QuestProgress.State.IN_PROGRESS));
+        check(Progression.state(sote,observed)==QuestProgress.State.FINISHED,"target completion read");
+        check(Progression.met(sote.conditions.get(0),observed,Set.of()),"automatic prerequisite");
+        check(!Progression.met(sote.conditions.get(1),observed,Set.of("sote.1")),"observed state overrides stale manual confirmation");
+        check(Progression.met(sote.conditions.get(1),QuestProgress.EMPTY,Set.of("sote.1")),"manual fallback retained");
+        check(!observed.allFinished() && observed.count(QuestProgress.State.UNKNOWN)>0,"unknown not complete");
+        AccountData finished=new AccountData("Synthetic",new AccountData.Skills(1000,allLevels,allXp),testBank,Map.of(),Set.of(),full.advisory,observed);
+        check(PersonalAdvisor.quests(finished,Set.of()).size()==1 && PersonalAdvisor.quests(finished,Set.of()).get(0).report.target.id.equals("ds2"),"finished and unknown targets excluded");
+        check(!Endgame.skills(finished).isEmpty() && Endgame.skills(finished).get(0).xpRemaining>0,"endgame XP remaining");
+        check(RuneLiteSnapshotReader.pauseReason(Set.of("MEMBERS","LAST_MAN_STANDING")).contains("LMS"),"LMS reason");
+        List<QuestProgress.Entry> catalog=RuneLiteSnapshotReader.questCatalog().subList(0,17);
+        QuestProgress.Scanner scanner=new QuestProgress.Scanner(catalog);
+        int[] calls={0};
+        java.util.function.Function<String,QuestProgress.State> read=k->{calls[0]++;return QuestProgress.State.FINISHED;};
+        for(int i=0;i<3;i++) check(scanner.tick(read)==QuestProgress.EMPTY && calls[0]==0,"settle before quest read");
+        check(scanner.tick(read)==QuestProgress.EMPTY && calls[0]==8,"bounded scan");
+        check(scanner.tick(read)==QuestProgress.EMPTY && calls[0]==16,"no partial snapshot");
+        check(scanner.tick(read).allFinished() && calls[0]==17,"publish complete pass");
+        check(scanner.tick(read).allFinished() && calls[0]==17,"throttled refresh");
+        scanner.reset();
+        check(scanner.tick(read)==QuestProgress.EMPTY && calls[0]==17,"new account cannot see previous quest state");
+        check(RuneLiteSnapshotReader.questCatalog().stream().anyMatch(e->e.key.equals("RECIPE_FOR_DISASTER__KING_AWOWOGEI")),"official prerequisite entry present");
         List<PersonalAdvisor.Skill> skillRanks=PersonalAdvisor.skills(full,true);
         check(!skillRanks.isEmpty() && skillRanks.stream().map(s->s.milestone.skill).distinct().count()==skillRanks.size(),"unique upcoming skills");
         check(PersonalAdvisor.skills(full,false).stream().allMatch(s->s.milestone.skill.equals("PRAYER")||s.milestone.skill.equals("MAGIC")),"F2P milestone gate");

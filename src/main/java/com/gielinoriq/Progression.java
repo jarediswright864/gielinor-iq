@@ -2,7 +2,7 @@ package com.gielinoriq;
 
 import java.util.*;
 
-/** Static base-skill and manually confirmed prerequisite lists; no quest scripts or game actions. */
+/** Static base-skill and quest-journal / manual prerequisite lists. */
 final class Progression {
     private Progression() {}
     static final class Condition {
@@ -38,16 +38,40 @@ final class Progression {
             return Math.max(0,xpForLevel(required)-currentXp);
         }
     }
+    private static final Map<String,String> QUESTS=Map.of("sote","SONG_OF_THE_ELVES","ds2","DRAGON_SLAYER_II","mm2","MONKEY_MADNESS_II","sotf","SINS_OF_THE_FATHER");
+    private static final Map<String,String> PREREQUISITES=Map.ofEntries(
+        Map.entry("sote.0","MOURNINGS_END_PART_II"),Map.entry("sote.1","MAKING_HISTORY"),
+        Map.entry("ds2.1","LEGENDS_QUEST"),Map.entry("ds2.2","DREAM_MENTOR"),Map.entry("ds2.3","A_TAIL_OF_TWO_CATS"),
+        Map.entry("ds2.4","ANIMAL_MAGNETISM"),Map.entry("ds2.5","GHOSTS_AHOY"),Map.entry("ds2.6","BONE_VOYAGE"),Map.entry("ds2.7","CLIENT_OF_KOUREND"),
+        Map.entry("mm2.0","ENLIGHTENED_JOURNEY"),Map.entry("mm2.2","THE_EYES_OF_GLOUPHRIE"),
+        Map.entry("mm2.3","RECIPE_FOR_DISASTER__KING_AWOWOGEI"),Map.entry("mm2.4","TROLL_STRONGHOLD"),Map.entry("mm2.5","WATCHTOWER"),
+        Map.entry("sotf.0","VAMPYRE_SLAYER"),Map.entry("sotf.1","A_TASTE_OF_HOPE"));
+    static QuestProgress.State state(Target t,QuestProgress quests) { return quests.state(QUESTS.get(t.id)); }
+    static QuestProgress.State state(Condition c,QuestProgress quests) { return quests.state(PREREQUISITES.get(c.id)); }
+    static boolean isQuest(Condition c) { return PREREQUISITES.containsKey(c.id); }
+    static boolean met(Condition c,QuestProgress quests,Set<String> manual) {
+        QuestProgress.State state=state(c,quests);
+        return state==QuestProgress.State.FINISHED || (state==QuestProgress.State.UNKNOWN && manual.contains(c.id));
+    }
+    static String status(Condition c,QuestProgress quests,Set<String> manual) {
+        switch(state(c,quests)) {
+            case FINISHED: return "Complete (quest journal)";
+            case IN_PROGRESS: return "In progress (quest journal)";
+            case NOT_STARTED: return "Not started (quest journal)";
+            default: return manual.contains(c.id)?"Confirmed manually":isQuest(c)?"Unknown — manual check":"Manual check";
+        }
+    }
     static final class Report {
         final Target target;
         final List<Requirement> requirements;
         final long met,unknown,confirmed;
-        Report(Target target,List<Requirement> requirements,Set<String> confirmations) {
-            this.target=target;
+        final QuestProgress.State questState;
+        Report(Target target,List<Requirement> requirements,Set<String> confirmations,QuestProgress quests) {
+            this.target=target; this.questState=state(target,quests);
             this.requirements=List.copyOf(requirements);
             this.met=requirements.stream().filter(Requirement::met).count();
             this.unknown=requirements.stream().filter(r -> r.actual==null).count();
-            this.confirmed=target.conditions.stream().filter(c -> confirmations.contains(c.id)).count();
+            this.confirmed=target.conditions.stream().filter(c -> met(c,quests,confirmations)).count();
         }
         boolean skillsMet() { return met==requirements.size(); }
         boolean listedChecksMet() { return skillsMet() && confirmed==target.conditions.size(); }
@@ -81,6 +105,9 @@ final class Progression {
         return assess(target,levels,Map.of(),Set.of());
     }
     static Report assess(Target target,Map<String,Integer> levels,Map<String,Integer> xp,Set<String> confirmations) {
+        return assess(target,levels,xp,confirmations,QuestProgress.EMPTY);
+    }
+    static Report assess(Target target,Map<String,Integer> levels,Map<String,Integer> xp,Set<String> confirmations,QuestProgress quests) {
         List<Requirement> requirements=new ArrayList<>();
         target.levels.forEach((skill,required)->{
             Integer actual=levels.get(skill), currentXp=xp.get(skill);
@@ -90,6 +117,6 @@ final class Progression {
         requirements.sort(Comparator.comparing((Requirement r)->r.met())
             .thenComparing((Requirement r)->r.actual==null?0:1)
             .thenComparingInt(Requirement::missingLevels).thenComparing(r->r.skill));
-        return new Report(target,requirements,confirmations);
+        return new Report(target,requirements,confirmations,quests);
     }
 }

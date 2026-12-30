@@ -1,10 +1,10 @@
-# Safety-first release gate — Gielinor IQ v0.4.2
+# Safety-first release gate — Gielinor IQ v0.4.3
 Reviewed 2026-12-29
 
 ## Non-negotiable scope
 
 The goal is compliance, not evading detection. No anti-detection, botting, scripted inputs,
-automated actions, menu action shortcuts, world hopping, game scripts, packet manipulation,
+automated actions, menu action shortcuts, world hopping, direct game script calls, packet manipulation,
 in-client boss cues/countdowns, prayer switching indicators, PvP scouting, hidden content
 revelation, content simulators, or other prohibited or reviewer-disputed functionality.
 No account credentials, authentication tokens, player data export, other-player tracking,
@@ -28,7 +28,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
 - **Privacy:** no separate network client or server; the only identifier stored in path names
   is a pseudonymous RuneLite account hash, not an authentication credential. Profile files
   are local and unencrypted. The sidebar only displays the current character's own data.
-- **Progression:** four curated base-skill and manually confirmed prerequisite checklists; no scripts or quest completion inference.
+- **Progression:** four curated base-skill checklists, journal-confirmed quest prerequisites, manual fallback. See v0.4.3 API review below.
   Missing/unknown levels never become satisfied prerequisites. Other requirements remain
   unverified, and manual confirmations are user assertions rather than verified gameplay state. Synthetic test account snapshots do not
   simulate game content, combat or game mechanics.
@@ -39,8 +39,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
   a local display preference, not automatic account classification.
 - **Personalized Focus view:** recombines existing character-local snapshots and user inputs
   with deterministic, explainable ranking. Unknown XP and ownership are not treated as zero
-  or as confirmed opportunities; membership is manual. No new game API calls, additional
-  data collection, persistence fields, external accounts, network calls or gameplay actions.
+  or as confirmed opportunities; membership is manual. No new persistence fields, external accounts, network calls or gameplay actions.
   The Focus view hides price/GP advice in self-sufficient mode and resets on account changes
   and logout. This is not dynamic encounter assistance or a content simulator.
 - **Pre-submission hardening:** account views are cleared on disconnect, new-account loading,
@@ -49,8 +48,7 @@ there is uncertainty, omit it until the maintainers clarify the rules.
   Save requests are throttled and at most one regular write per account is in flight; final
   dirty snapshots are serialized on account exit. Pending/failed persistence is indicated.
   GP parsing and local profile validation reject malformed or excessively large values.
-  Maven Local and the optional game-launcher task/dependency were removed. No new game API
-  reads, gameplay functionality or data categories were added.
+  Maven Local and the optional game-launcher task/dependency were removed. No new direct Client calls, gameplay functionality or schema fields were added.
 - **Release integrity:** Java 11 bytecode; no additional plugin runtime libraries, no build
   output in source archive, no obfuscation, no generated code loading. Third-party Gradle
   wrapper distributed with checksum and attribution.
@@ -86,3 +84,11 @@ to bypass rules. Public source repository exists; official PR #23433 is open and
 
 No in-game testing, official approval, or guarantee against account action has been obtained.
 Even a Plugin Hub acceptance is not an unconditional guarantee; rules and enforcement may change.
+
+## v0.4.3 quest API review
+
+- Verified RuneLite 1.13.10 and current source: [Quest.java](https://github.com/runelite/runelite/blob/runelite-parent-1.13.10/runelite-api/src/main/java/net/runelite/api/Quest.java) exposes `Quest.getState(Client)`. Its implementation uses the client-side `QUEST_STATUS_GET` query script and reads the result stack. This plugin does not call scripts directly or send input/packets. This new indirect call is explicitly disclosed for maintainer review.
+- The journal is read on the client thread, at most eight entries per game tick, after three settling ticks. Once a full pass has been attempted the next pass waits 100 ticks. Exceptions produce unknown states; a partial pass is not published. The transient scan resets on disconnect, invalid observations, account change, restricted worlds, or shutdown. No new file or schema fields.
+- Existing eight direct Client getters remain the only direct Client methods. The world allowlist is unchanged; LMS and all unreviewed world flags stay paused, with clearer reasons. No world switching.
+- Endgame is static planning based on observed skill levels and XP. Diary, combat achievement and collection log suggestions are explicitly manual, not inferred progress.
+- Official references: [Jagex third-party client guidelines](https://secure.runescape.com/m=news/third-party-client-guidelines?oldschool=1), [RuneLite rejected features](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features), [Plugin Hub submission requirements](https://github.com/runelite/plugin-hub). Compliance by design is not a guarantee of approval or zero account risk. No live account testing; only approved versions should be used.

@@ -10,7 +10,7 @@ import javax.swing.*;
 final class FocusPanel extends JPanel {
     private static final long serialVersionUID=1L;
     enum Area {
-        ALL("All priorities"), QUESTS("Quest readiness"), SKILLS("Skill milestones"), GEAR("Weapon options"), RESOURCES("Resources"), SAVINGS("Savings");
+        ALL("All priorities"), QUESTS("Quest readiness"), ENDGAME("Endgame"), SKILLS("Skill milestones"), GEAR("Weapon options"), RESOURCES("Resources"), SAVINGS("Savings");
         final String label;
         Area(String label){this.label=label;}
         @Override public String toString(){return label;}
@@ -60,10 +60,12 @@ final class FocusPanel extends JPanel {
             if(!members) b.append(sub("Curated quests are members-only. Select Members in Advice if applicable."));
             else {
                 int count=0;
-                for(PersonalAdvisor.Quest q:PersonalAdvisor.quests(data,confirmations)) {
+                java.util.List<PersonalAdvisor.Quest> quests=PersonalAdvisor.quests(data,confirmations);
+                if(quests.isEmpty()) b.append(sub(data.quests.catalog.isEmpty()?"Waiting for quest journal.":Progression.TARGETS.stream().allMatch(t->Progression.state(t,data.quests)==QuestProgress.State.FINISHED)?"All planner quests complete. See Endgame.":"No known unfinished planner quests; unknown states excluded."));
+                for(PersonalAdvisor.Quest q:quests) {
                     if(area.getSelectedItem()==Area.ALL && count++>=2) break;
                     Progression.Report r=q.report;
-                    String detail=r.met+"/"+r.requirements.size()+" skills met · "+r.confirmed+"/"+r.target.conditions.size()+" manually confirmed. "+
+                    String detail=r.met+"/"+r.requirements.size()+" skills met · "+r.confirmed+"/"+r.target.conditions.size()+" listed prerequisites met. "+
                         (q.xpRemaining==null?"XP gap unknown":Planner.gp(q.xpRemaining)+" XP remaining across listed skills")+".";
                     if(r.listedChecksMet()) detail+=" All listed checks met; verify actual eligibility.";
                     b.append(card(r.target.name,detail));
@@ -71,6 +73,7 @@ final class FocusPanel extends JPanel {
                 b.append("<p>").append(sub("Ranked by known total XP gap, not completion time; other prerequisites may apply. Use Plan to review checklists.")).append("</p>");
             }
         }
+        if(show(Area.ENDGAME) && (area.getSelectedItem()==Area.ENDGAME || Progression.TARGETS.stream().allMatch(t->Progression.state(t,data.quests)==QuestProgress.State.FINISHED))) b.append(GielinorIqPanel.endgame(data));
         if(show(Area.SKILLS)) {
             b.append(section("SKILL MILESTONES"));
             {

@@ -35,3 +35,7 @@ test a valued character. For preliminary review, use only synthetic account snap
 ## v0.4.2 Plugin Hub feedback
 
 Removed the disabled-by-default descriptor override requested by the RuneLite bot in PR #23433. Updated the source guard to reject that override while retaining the fixed storage scope and read-only API perimeter. No other production behavior was changed. Offline CI must pass for this revision before updating the manifest. No live client or OSRS login is used.
+
+## v0.4.3 Intelligent Progression regression coverage
+
+New synthetic checks cover journal-state precedence over old manual confirmations, manual fallback, completed/unknown target exclusion, bounded scan and reset, LMS pause reason, XP to 99 and completed-target/endgame sidebar rendering. The local Gradle wrapper cannot download its distribution in this environment; use GitHub Actions for compilation against actual pinned/current RuneLite libraries and all four offline suites. This is not live-game testing or official approval.

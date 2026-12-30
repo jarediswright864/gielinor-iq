@@ -36,7 +36,7 @@ final class GielinorIqPanel extends PluginPanel {
         setLayout(new BorderLayout(0,8));
         setBorder(new EmptyBorder(10,7,8,7));
         JPanel heading=column(); heading.setOpaque(false);
-        heading.add(label("GIELINOR",GOLD,20)); heading.add(label("IQ",INK,16));
+        heading.add(label("GIELINOR IQ",GOLD,19));
         heading.add(Box.createVerticalStrut(6)); heading.add(accountLabel);
         add(heading,BorderLayout.NORTH);
         tabs.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
@@ -55,7 +55,7 @@ final class GielinorIqPanel extends PluginPanel {
         planChoice.addActionListener(e -> { updateConditions(); renderPlan(); });
         conditionChoice.addActionListener(e -> syncConfirmation());
         confirmed.addActionListener(e -> {
-            if(account==null || current==null || conditionChoice.getSelectedItem()==null) return;
+            if(account==null || current==null || !confirmed.isEnabled() || conditionChoice.getSelectedItem()==null) return;
             Progression.Condition selected=(Progression.Condition)conditionChoice.getSelectedItem();
             Set<String> copy=new HashSet<>(confirmations);
             if(confirmed.isSelected()) copy.add(selected.id); else copy.remove(selected.id);
@@ -74,7 +74,7 @@ final class GielinorIqPanel extends PluginPanel {
         goalPage.add(cashButton); goalPage.add(Box.createVerticalStrut(5)); goalPage.add(saveButton);
         goalPage.add(Box.createVerticalStrut(12));
         progress.setStringPainted(true); progress.setForeground(GREEN); progress.setAlignmentX(Component.LEFT_ALIGNMENT); progress.setMaximumSize(new Dimension(Integer.MAX_VALUE,19));
-        goalPage.add(progress); goalPage.add(Box.createVerticalStrut(8)); goalPage.add(goalSummary);
+        progress.setPreferredSize(new Dimension(160,19)); goalPage.add(progress); goalPage.add(Box.createVerticalStrut(8)); goalPage.add(goalSummary);
         goalPage.add(Box.createVerticalStrut(6)); goalPage.add(label("<html>Use actual allocated GP, not total bank value. Rates are your estimates.</html>",MUTED,11));
         saveButton.addActionListener(e -> {
             if(account==null) return;
@@ -127,17 +127,17 @@ final class GielinorIqPanel extends PluginPanel {
     private void fieldsEnabled(boolean yes) {
         for(JTextField f:new JTextField[]{name,target,saved,rate}) f.setEnabled(yes);
         saveButton.setEnabled(yes); cashButton.setEnabled(yes && current!=null && current.bank!=null);
-        planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); advisors.setControls(yes && current!=null);
+        planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); if(yes) syncConfirmation(); advisors.setControls(yes && current!=null);
     }
     void showOffline(String message) {
         account=null; current=null; activeGoal=null; paused=false; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message);
-        accountLabel.setText(message); status.setText(" ");
+        accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message))); overviewText=bankText=skillsText=planText="";
         editFields(null); fieldsEnabled(false); goalView(null);
     }
     void pause(String message) {
         paused=true; current=null;
-        accountLabel.setText(message); status.setText(" ");
+        accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message)));
         overviewText=bankText=skillsText=planText="";
         confirmed.setSelected(false); advisors.pause(message); focus.clear(message);
@@ -160,8 +160,15 @@ final class GielinorIqPanel extends PluginPanel {
     }
     private void syncConfirmation() {
         Progression.Condition c=(Progression.Condition)conditionChoice.getSelectedItem();
-        confirmed.setSelected(c!=null && confirmations.contains(c.id));
-        confirmed.setToolTipText(c==null?"":c.label);
+        Progression.Target target=(Progression.Target)planChoice.getSelectedItem();
+        QuestProgress quests=current==null?QuestProgress.EMPTY:current.quests;
+        boolean finished=target!=null && Progression.state(target,quests)==QuestProgress.State.FINISHED;
+        QuestProgress.State state=c==null?QuestProgress.State.UNKNOWN:Progression.state(c,quests);
+        confirmed.setSelected(!finished && c!=null && Progression.met(c,quests,confirmations));
+        confirmed.setText(state==QuestProgress.State.UNKNOWN?"Confirmed manually":"Quest journal");
+        confirmed.setEnabled(current!=null && !paused && !finished && c!=null && state==QuestProgress.State.UNKNOWN);
+        conditionChoice.setEnabled(current!=null && !paused && !finished);
+        confirmed.setToolTipText(c==null?"":Progression.status(c,quests,confirmations));
         conditionChoice.setToolTipText(c==null?"":c.label);
     }
     private void editFields(Planner.Goal goal) {
@@ -185,7 +192,7 @@ final class GielinorIqPanel extends PluginPanel {
         if(!Objects.equals(account,hash)) return;
         if(paused) { paused=false; editFields(activeGoal); goalView(activeGoal); }
         current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus();
-        accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>");
+        accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>"); accountLabel.setToolTipText(data.name);
         status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
         StringBuilder home=new StringBuilder(section("ACCOUNT OVERVIEW"))
             .append(metric("Total level",Planner.gp(data.totalLevel())))
@@ -231,8 +238,18 @@ final class GielinorIqPanel extends PluginPanel {
     }
     private void renderPlan() {
         if(current==null || planChoice.getSelectedItem()==null) return;
-        Progression.Report report=Progression.assess((Progression.Target)planChoice.getSelectedItem(),current.levels,current.xp,confirmations);
-        StringBuilder p=new StringBuilder(section("SKILL REQUIREMENTS"))
+        Progression.Report report=Progression.assess((Progression.Target)planChoice.getSelectedItem(),current.levels,current.xp,confirmations,current.quests);
+        StringBuilder p=new StringBuilder(section("QUEST JOURNAL"));
+        QuestProgress journal=current.quests;
+        if(journal.catalog.isEmpty()) p.append(sub("Reading quest journal. Manual checks remain available."));
+        else p.append(metric("RuneLite quest entries complete",journal.count(QuestProgress.State.FINISHED)+" / "+journal.catalog.size()))
+            .append("<p>").append(sub(journal.count(QuestProgress.State.IN_PROGRESS)+" in progress · "+journal.count(QuestProgress.State.NOT_STARTED)+" not started · "+journal.count(QuestProgress.State.UNKNOWN)+" unknown")).append("</p>");
+        long done=Progression.TARGETS.stream().filter(t->Progression.state(t,journal)==QuestProgress.State.FINISHED).count();
+        p.append("<p>").append(sub("Planner quests completed: "+done+" / "+Progression.TARGETS.size())).append("</p>");
+        if(report.questState==QuestProgress.State.FINISHED) {
+            p.append(metric(report.target.name,"Completed")).append("<p>").append(sub("Quest journal confirms completion. No prerequisite checks needed.")).append("</p>");
+        } else {
+        p.append(section(report.questState==QuestProgress.State.IN_PROGRESS?"IN PROGRESS":"SKILL REQUIREMENTS"))
             .append(metric("Base-level requirements met",report.met+" / "+report.requirements.size()))
             .append("<p>").append(sub(report.listedChecksMet()?"All listed checks met or manually confirmed. Not a guarantee of quest eligibility.":"Unknown levels and unconfirmed conditions are not counted as complete.")).append("</p>");
         for(Progression.Requirement row:report.requirements) {
@@ -240,11 +257,38 @@ final class GielinorIqPanel extends PluginPanel {
                 .append(pretty(row.skill)).append(" ").append(row.actual==null?"?":row.actual).append(" / ").append(row.required).append("</b><br>")
                 .append(sub(row.met()?"Met":row.actual==null?"Unknown":row.missingLevels()+" levels remaining"+(row.missingXp()==null?"":" · "+Planner.gp(row.missingXp())+" XP"))).append("</td></tr></table>");
         }
-        p.append(metric("Manual prerequisites",report.confirmed+" / "+report.target.conditions.size()));
+        p.append(metric("Listed prerequisites",report.confirmed+" / "+report.target.conditions.size()));
         for(Progression.Condition c:report.target.conditions)
-            p.append("<p>").append(sub((confirmations.contains(c.id)?"Confirmed: ":"Unchecked: ")+c.label)).append("</p>");
-        p.append("<p>").append(sub(report.target.note+" Use the selector and checkbox to confirm requirements yourself.")).append("</p>");
+            p.append("<p>").append(sub(Progression.status(c,journal,confirmations)+": "+c.label)).append("</p>");
+        p.append("<p>").append(sub(report.target.note+" Use the selector for conditions not known to the quest journal.")).append("</p>");
+        }
+        if(done==Progression.TARGETS.size()) p.append(endgame(current));
+        if(!journal.catalog.isEmpty()) {
+            p.append(section("UNFINISHED QUEST ENTRIES"));
+            if(journal.allFinished()) p.append(sub("Every observed RuneLite quest entry is complete. Check the in-game journal for any additional entries."));
+            else {
+                for(QuestProgress.State state:new QuestProgress.State[]{QuestProgress.State.IN_PROGRESS,QuestProgress.State.NOT_STARTED})
+                    journal.catalog.stream().filter(e->journal.state(e.key)==state)
+                        .sorted(Comparator.comparing(e->e.name)).forEach(e->p.append("<p>").append(sub((state==QuestProgress.State.IN_PROGRESS?"In progress: ":"Not started: ")+e.name)).append("</p>"));
+                if(journal.count(QuestProgress.State.UNKNOWN)>0) p.append(sub("Unknown entries omitted until their state is available."));
+            }
+        }
         String text=html(p.toString()); if(!text.equals(planText)) { replaceContent(roadmap,text); planText=text; }
+    }
+    static String endgame(AccountData data) {
+        StringBuilder b=new StringBuilder(section("ENDGAME PROGRESSION"));
+        long maxed=data.levels.values().stream().filter(level->level>=99).count();
+        b.append(metric("Observed skills at 99",maxed+" / "+data.levels.size()));
+        java.util.List<Endgame.SkillGoal> next=Endgame.skills(data);
+        if(next.isEmpty()) b.append("<p>").append(sub("All observed skills are at least 99. Check in-game max cape eligibility.")).append("</p>");
+        for(Endgame.SkillGoal g:next.subList(0,Math.min(5,next.size())))
+            b.append("<p><b>").append(pretty(g.skill)).append(" ").append(g.level).append(" → 99</b><br>").append(sub(Planner.gp(g.xpRemaining)+" XP remaining")).append("</p>");
+        b.append(section("OTHER GOALS"))
+            .append("<p><b>Achievement diaries</b><br>").append(sub("Review remaining diary tiers in the in-game journal.")).append("</p>")
+            .append("<p><b>Combat achievements</b><br>").append(sub("Choose your next tier from the in-game tasks.")).append("</p>")
+            .append("<p><b>Collection log</b><br>").append(sub("Pick a collection to work toward in the in-game log.")).append("</p>")
+            .append(sub("These are manual planning ideas; diary, combat achievement and collection completion are not read."));
+        return b.toString();
     }
     private static String pretty(String s) { return s.substring(0,1)+s.substring(1).toLowerCase(Locale.ROOT); }
     static String esc(String s) { return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;"); }

@@ -53,15 +53,38 @@ final class RuneLiteSnapshotReader {
         }
         return new AccountData.Advisory(equipped,weapon,prices,updated);
     }
-    boolean temporaryWorld() {
+    static List<QuestProgress.Entry> questCatalog() {
+        List<QuestProgress.Entry> entries=new ArrayList<>();
+        for(Quest quest:Quest.values()) entries.add(new QuestProgress.Entry(quest.name(),quest.getName()));
+        return List.copyOf(entries);
+    }
+    QuestProgress.State questState(String name) {
+        try {
+            // Official journal query; no direct script calls, input or server actions.
+            switch(Quest.valueOf(name).getState(client)) {
+                case FINISHED: return QuestProgress.State.FINISHED;
+                case NOT_STARTED: return QuestProgress.State.NOT_STARTED;
+                case IN_PROGRESS: return QuestProgress.State.IN_PROGRESS;
+                default: return QuestProgress.State.UNKNOWN;
+            }
+        } catch(RuntimeException ex) { return QuestProgress.State.UNKNOWN; }
+    }
+    boolean temporaryWorld() { return worldPauseReason()!=null; }
+    String worldPauseReason() {
         // Fail closed on new or special world flags until their storage semantics are reviewed.
         Set<WorldType> types=client.getWorldType();
-        if(types==null) return true;
+        if(types==null) return pauseReason(null);
         Set<String> names=new HashSet<>();
         for(WorldType type:types) names.add(type.name());
-        return !normalWorld(names);
+        return pauseReason(names);
     }
-    static boolean normalWorld(Set<String> names) {
-        return names!=null && Set.of("MEMBERS","SKILL_TOTAL").containsAll(names);
+    static boolean normalWorld(Set<String> names) { return pauseReason(names)==null; }
+    static String pauseReason(Set<String> names) {
+        if(names==null) return "World type unavailable. Tracking paused.";
+        Set<String> special=new TreeSet<>(names);
+        special.removeAll(Set.of("MEMBERS","SKILL_TOTAL"));
+        if(special.isEmpty()) return null;
+        if(special.contains("LAST_MAN_STANDING")) return "LMS world: tracking paused. Switch to a regular world.";
+        return "Tracking paused: "+String.join(", ",special).replace('_',' ').toLowerCase(Locale.ROOT)+". Switch to a regular world.";
     }
 }

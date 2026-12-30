@@ -65,11 +65,15 @@ final class AccountData {
     final long skillUpdated;
     final Set<String> confirmations;
     final Advisory advisory;
+    final QuestProgress quests;
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill) {
         this(name,skills,bank,sessionBySkill,Set.of(),new Advisory(null,null,Map.of(),0));
     }
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory) {
-        this.confirmations=Set.copyOf(confirmations); this.advisory=advisory;
+        this(name,skills,bank,sessionBySkill,confirmations,advisory,QuestProgress.EMPTY);
+    }
+    AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory,QuestProgress quests) {
+        this.confirmations=Set.copyOf(confirmations); this.advisory=advisory; this.quests=quests;
         this.name=name; this.levels=skills.levels; this.xp=skills.xp; this.skillUpdated=skills.updated; this.bank=bank;
         this.sessionBySkill=Collections.unmodifiableMap(new LinkedHashMap<>(sessionBySkill));
         this.sessionXp=sessionBySkill.values().stream().mapToLong(Integer::longValue).sum();
