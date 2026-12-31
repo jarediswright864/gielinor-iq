@@ -62,3 +62,13 @@ Update the existing manifest only after the source repository's pinned and lates
 Curated slot-based equipment options, read-only worn items, existing journal state, cached bank/price
 data, and local character wishlist. No automation, combat timing, menu changes, external API,
 additional Client getter names or live testing. Independent Plugin Hub review remains necessary.
+
+
+## v0.7.0 intended update
+
+Submit only after the pinned and latest release verification jobs pass for the exact source commit.
+Adds passive local daily bank observations, cash/savings overview, known wishlist funding and
+individual affordable examples based on current world and listed requirements, plus missing-material
+cost estimates. Existing RuneLite cached prices only; no new client API calls, networking,
+dependencies, gameplay actions or automation. Schema 4 migrates schema 1–3 profiles.
+Generated-by: ChatGPT

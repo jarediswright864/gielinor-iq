@@ -74,6 +74,7 @@ final class AccountData {
     final AchievementProgress achievements;
     final boolean membersWorld;
     final Set<Integer> wishlist;
+    final BankHistory history;
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill) {
         this(name,skills,bank,sessionBySkill,Set.of(),new Advisory(null,null,Map.of(),0));
     }
@@ -87,6 +88,10 @@ final class AccountData {
         this(name,skills,bank,sessionBySkill,confirmations,advisory,quests,achievements,membersWorld,Set.of());
     }
     AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory,QuestProgress quests,AchievementProgress achievements,boolean membersWorld,Set<Integer> wishlist) {
+        this(name,skills,bank,sessionBySkill,confirmations,advisory,quests,achievements,membersWorld,wishlist,BankHistory.fromBank(bank));
+    }
+    AccountData(String name, Skills skills, Bank bank, Map<String,Integer> sessionBySkill,Set<String> confirmations,Advisory advisory,QuestProgress quests,AchievementProgress achievements,boolean membersWorld,Set<Integer> wishlist,BankHistory history) {
+        this.history=Objects.requireNonNull(history);
         this.wishlist=GearPlanner.validWishlist(wishlist);
         this.confirmations=Set.copyOf(confirmations); this.advisory=advisory; this.quests=quests; this.achievements=achievements; this.membersWorld=membersWorld;
         this.name=name; this.levels=skills.levels; this.xp=skills.xp; this.skillUpdated=skills.updated; this.bank=bank;

@@ -152,7 +152,9 @@ final class AdvisorPanel extends JPanel {
                 .append("</td></tr></table>");
         }
         if(!iron) {
-            m.append(section("MARKET ESTIMATE")).append(metric("Input opportunity cost",estimated(e.inputCost)))
+            m.append(section("MARKET ESTIMATE")).append(metric("Missing materials cost",estimated(e.missingCost)))
+                .append(sub("Last bank quantities only; excludes carried supplies. This cost is separate from full input opportunity cost."))
+                .append(metric("Input opportunity cost",estimated(e.inputCost)))
                 .append(metric("Output value",estimated(e.outputValue))).append(metric("Gross margin before tax",estimated(e.net)))
                 .append(metric("Gross GP/hr at your pace",e.net==null?"Unavailable":Planner.gp(EconomyAdvisor.hourly(e.net,(Integer)minutes.getValue()))+" GP"))
                 .append("<p>").append(sub("User-entered duration; not guaranteed profit. Excludes GE taxes, tools, price movement and other costs. "+priceNote())).append("</p>");

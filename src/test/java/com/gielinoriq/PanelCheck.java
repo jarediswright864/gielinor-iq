@@ -54,6 +54,11 @@ public final class PanelCheck {
             }
             tabs.setSelectedIndex(tabs.indexOfTab("Advice"));
             adviceTabs.setSelectedIndex(adviceTabs.indexOfTab("Resources")); layout(panel); paint(panel);
+            tabs.setSelectedIndex(tabs.indexOfTab("Economy")); layout(panel); paint(panel);
+            Container economy=(Container)tabs.getSelectedComponent();
+            JTabbedPane economyTabs=findType(economy,JTabbedPane.class);
+            if(economyTabs==null || economyTabs.getTabCount()!=3 || !containsText(economy,"SELF-SUFFICIENT MODE"))
+                throw new AssertionError("Economy tab does not hide market values in self mode");
             tabs.setSelectedIndex(tabs.indexOfTab("Focus")); layout(panel);paint(panel);
             if(args.length>1) {
                 BufferedImage focusImage=new BufferedImage(225,650,BufferedImage.TYPE_INT_ARGB);
@@ -71,6 +76,12 @@ public final class PanelCheck {
             adjust.doClick();
             if(!"Advice".equals(tabs.getTitleAt(tabs.getSelectedIndex()))) throw new AssertionError("Advice navigation");
             self.doClick();
+            tabs.setSelectedIndex(tabs.indexOfTab("Economy")); layout(panel); paint(panel);
+            if(!containsText(economy,"Cash after allocated savings")) throw new AssertionError("Economy cash view absent");
+            economyTabs.setSelectedIndex(1); layout(panel); paint(panel);
+            if(!containsText(economy,"One observed day")) throw new AssertionError("Observed history missing");
+            economyTabs.setSelectedIndex(2); layout(panel); paint(panel);
+            if(!containsText(economy,"WISHLIST FUNDING")) throw new AssertionError("Funding view absent");
             tabs.setSelectedIndex(tabs.indexOfTab("Focus"));
             filter.setSelectedItem(FocusPanel.Area.SAVINGS);
             if(!focusView.getText().contains("Example")) throw new AssertionError("Saved goal not reflected");
@@ -93,12 +104,16 @@ public final class PanelCheck {
             filter.setSelectedItem(FocusPanel.Area.ENDGAME);
             if(!focusView.getText().contains("ENDGAME PROGRESSION")) throw new AssertionError("Endgame filter");
             panel.pause("Disconnected");
+            if(containsText(economy,"Cash after allocated savings") || containsText(economy,"WISHLIST FUNDING") ||
+                containsText(economy,"One observed day")) throw new AssertionError("Economy data leaked on pause");
             if(toggle.isEnabled() || adjust.isEnabled() || save.isEnabled() || focusView.getText().contains("new goal")) throw new AssertionError("Paused controls or goal leakage");
             if(plainText(home).contains("1,234") || plainText(home).contains("100 / 1,500") || containsText(panel,"Test player") || containsText(panel,"<new goal>") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Paused account data visible");
             panel.render(1,synthetic,"");
             filter.setSelectedItem(FocusPanel.Area.SAVINGS);
             if(!focusView.getText().contains("&lt;new goal&gt;") || !save.isEnabled()) throw new AssertionError("Same account recovery");
             panel.setAccount(2,null);
+            if(containsText(economy,"Cash after allocated savings") || containsText(economy,"WISHLIST FUNDING"))
+                throw new AssertionError("Economy data leaked across accounts");
             if(containsText(panel,"Test player") || containsText(panel,"Dragon scimitar")) throw new AssertionError("Prior account data visible during load");
             if(focusView.getText().contains("new goal") || adjust.isEnabled()) throw new AssertionError("Focus retained prior account");
             panel.showOffline("Offline");

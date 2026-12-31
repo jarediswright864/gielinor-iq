@@ -20,11 +20,16 @@ final class AccountStore {
         final AccountData.Skills skills;
         final Set<String> confirmations;
         final Set<Integer> wishlist;
+        final BankHistory history;
         Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills) { this(bank,goal,skills,Set.of()); }
         Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills,Set<String> confirmations) {
             this(bank,goal,skills,confirmations,Set.of());
         }
         Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills,Set<String> confirmations,Set<Integer> wishlist) {
+            this(bank,goal,skills,confirmations,wishlist,BankHistory.fromBank(bank));
+        }
+        Saved(AccountData.Bank bank, Planner.Goal goal, AccountData.Skills skills,Set<String> confirmations,Set<Integer> wishlist,BankHistory history) {
+            this.history=Objects.requireNonNull(history);
             this.wishlist=GearPlanner.validWishlist(wishlist);
             this.bank=bank; this.goal=goal; this.skills=skills; this.confirmations=Progression.validConfirmations(confirmations);
         }
@@ -37,7 +42,7 @@ final class AccountStore {
         Properties p=new Properties();
         try (StringReader reader=new StringReader(contents)) { p.load(reader); }
         catch(IllegalArgumentException e) { throw new IOException("Invalid properties file",e); }
-        if (!"1".equals(p.getProperty("schema")) && !"2".equals(p.getProperty("schema")) && !"3".equals(p.getProperty("schema"))) throw new IOException("Unsupported account file schema");
+        if (!"1".equals(p.getProperty("schema")) && !"2".equals(p.getProperty("schema")) && !"3".equals(p.getProperty("schema")) && !"4".equals(p.getProperty("schema"))) throw new IOException("Unsupported account file schema");
         try {
             int count=Integer.parseInt(p.getProperty("bank.count","0"));
             if (count<0 || count>10000) throw new IllegalArgumentException("Invalid bank length");
@@ -76,11 +81,34 @@ final class AccountStore {
             String wanted=p.getProperty("gear.wishlist","");
             if(wanted.length()>4096) throw new IllegalArgumentException("Too many wishlist items");
             if(!wanted.isEmpty()) for(String id:wanted.split(",")) wishlist.add(Integer.parseInt(id));
-            return new Saved(bank,goal,skills,confirmations,wishlist);
+            // Older profiles contain exactly one actual bank observation, not a historical series.
+            BankHistory history=BankHistory.fromBank(bank);
+            if("4".equals(p.getProperty("schema"))) {
+                int historyCount=Integer.parseInt(p.getProperty("history.count"));
+                if(historyCount<0 || historyCount>BankHistory.LIMIT) throw new IllegalArgumentException("Invalid history length");
+                List<BankHistory.Point> points=new ArrayList<>();
+                for(int i=0;i<historyCount;i++) {
+                    String k="history."+i+".";
+                    points.add(new BankHistory.Point(Long.parseLong(p.getProperty(k+"time")),
+                        Long.parseLong(p.getProperty(k+"total")),Long.parseLong(p.getProperty(k+"cash")),
+                        Integer.parseInt(p.getProperty(k+"items")),Integer.parseInt(p.getProperty(k+"unpriced"))));
+                }
+                history=new BankHistory(points);
+                if(bank==null && historyCount>0 || bank!=null && historyCount==0)
+                    throw new IllegalArgumentException("Inconsistent bank history");
+            }
+            return new Saved(bank,goal,skills,confirmations,wishlist,history);
         } catch (RuntimeException e) { throw new IOException("Invalid account data",e); }
     }
     void save(long account, Saved saved) throws IOException {
-        Properties p=new Properties(); p.setProperty("schema","3");
+        Properties p=new Properties(); p.setProperty("schema","4");
+        p.setProperty("history.count",Integer.toString(saved.history.points.size()));
+        for(int i=0;i<saved.history.points.size();i++) {
+            BankHistory.Point point=saved.history.points.get(i); String k="history."+i+".";
+            p.setProperty(k+"time",Long.toString(point.time)); p.setProperty(k+"total",Long.toString(point.total));
+            p.setProperty(k+"cash",Long.toString(point.cash)); p.setProperty(k+"items",Integer.toString(point.items));
+            p.setProperty(k+"unpriced",Integer.toString(point.unpriced));
+        }
         p.setProperty("progression.confirmed",String.join(",",saved.confirmations));
         p.setProperty("gear.wishlist",saved.wishlist.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         if(saved.bank!=null) {
