@@ -18,6 +18,7 @@ final class GielinorIqPanel extends PluginPanel {
     private final JComboBox<Progression.Condition> conditionChoice=new JComboBox<>();
     private final JCheckBox confirmed=new JCheckBox("Confirmed manually");
     private final AdvisorPanel advisors=new AdvisorPanel();
+    private final EconomyPanel economy=new EconomyPanel();
     private final JTabbedPane tabs=new JTabbedPane();
     private final FocusPanel focus=new FocusPanel(advisors,()->tabs.setSelectedComponent(advisors));
     private Planner.Goal activeGoal;
@@ -54,8 +55,8 @@ final class GielinorIqPanel extends PluginPanel {
         planPage.add(planControls,BorderLayout.NORTH);
         planPage.add(page(roadmap),BorderLayout.CENTER);
         advisors.setWishlistListener(item->{if(account!=null && current!=null && !paused) onWishlist.accept(account,item);});
-        tabs.addTab("Plan",planPage); tabs.addTab("Advice",advisors); tabs.addTab("Focus",focus);
-        tabs.addChangeListener(e -> refreshFocus());
+        tabs.addTab("Plan",planPage); tabs.addTab("Advice",advisors); tabs.addTab("Focus",focus); tabs.addTab("Economy",economy);
+        tabs.addChangeListener(e -> { refreshFocus(); refreshEconomy(); });
         planChoice.addActionListener(e -> { updateConditions(); renderPlan(); });
         conditionChoice.addActionListener(e -> syncConfirmation());
         confirmed.addActionListener(e -> {
@@ -134,7 +135,7 @@ final class GielinorIqPanel extends PluginPanel {
         planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); if(yes) syncConfirmation(); advisors.setControls(yes && current!=null);
     }
     void showOffline(String message) {
-        account=null; current=null; activeGoal=null; paused=false; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message);
+        account=null; current=null; activeGoal=null; paused=false; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message); economy.clear(message);
         accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message))); overviewText=bankText=skillsText=planText="";
         editFields(null); fieldsEnabled(false); goalView(null);
@@ -144,7 +145,7 @@ final class GielinorIqPanel extends PluginPanel {
         accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message)));
         overviewText=bankText=skillsText=planText="";
-        confirmed.setSelected(false); advisors.pause(message); focus.clear(message);
+        confirmed.setSelected(false); advisors.pause(message); focus.clear(message); economy.clear(message);
         editFields(null); goalView(null); fieldsEnabled(false);
     }
     void goalRejected(long hash) {
@@ -183,7 +184,7 @@ final class GielinorIqPanel extends PluginPanel {
     }
     void goalSaved(long hash,Planner.Goal goal,String warning) {
         if(!Objects.equals(account,hash)) return;
-        activeGoal=goal; if(!paused) { goalView(goal); refreshFocus(); }
+        activeGoal=goal; if(!paused) { goalView(goal); refreshFocus(); refreshEconomy(); }
         if(!warning.isEmpty()) status.setText("<html>"+warning+"</html>");
     }
     private void goalView(Planner.Goal goal) {
@@ -195,7 +196,7 @@ final class GielinorIqPanel extends PluginPanel {
     void render(long hash,AccountData data,String warning) {
         if(!Objects.equals(account,hash)) return;
         if(paused) { paused=false; editFields(activeGoal); goalView(activeGoal); }
-        current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus();
+        current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus(); refreshEconomy();
         accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>"); accountLabel.setToolTipText(data.name);
         status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
         StringBuilder home=new StringBuilder(section("ACCOUNT INTELLIGENCE"))
@@ -243,6 +244,9 @@ final class GielinorIqPanel extends PluginPanel {
         data.levels.forEach((skill,level) -> sk.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>").append(pretty(skill)).append("</b> &middot; ").append(level).append("<br>").append(sub(Planner.gp(data.xp.getOrDefault(skill,0))+" XP"+(data.sessionBySkill.getOrDefault(skill,0)>0?" · +"+Planner.gp(data.sessionBySkill.get(skill)):""))).append("</td></tr></table>"));
         String st=html(sk.toString()); if(!st.equals(skillsText)) { replaceContent(skills,st); skillsText=st; }
         renderPlan();
+    }
+    private void refreshEconomy() {
+        if(current!=null && tabs.getSelectedComponent()==economy) economy.update(current,activeGoal,advisors.selfSelected());
     }
     private void refreshFocus() {
         if(current!=null && tabs.getSelectedComponent()==focus) focus.update(current,activeGoal,confirmations);

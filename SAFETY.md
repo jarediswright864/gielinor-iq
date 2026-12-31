@@ -107,3 +107,16 @@ field is bounded to curated IDs, stored in the existing local profile and checke
 account and regular-world state on edit. Paused/logged-out views hide account data. Older versions
 can read the schema but may drop the optional wishlist when resaving; do not downgrade to preserve it.
 No separate network, credentials, live test, or paid service.
+
+
+## v0.7.0 review scope
+
+Economy Intelligence derives local planning estimates exclusively from the already captured bank,
+worn gear, journal, skill and cached ItemManager price observations. It adds no game APIs, no
+network calls or dependencies, no buying/selling, trade execution or game input. No real-time
+market fetching or price guarantees. History is bounded to up to 90 observed UTC days and stored
+in the existing per-account rooted profile (schema 4, backward-readable by this update).
+Old schema 1–3 data is preserved; unsupported or corrupt schema 4 data blocks persistence.
+History is cleared with the account state on disconnect and world/account transitions. Advice's
+manual self-sufficient setting hides the new economy page, not legacy Bank/Goal. No client launched.
+Independent review and official Hub acceptance are required; ban immunity is not guaranteed.

@@ -38,6 +38,7 @@ public class GielinorIqPlugin extends Plugin {
     private String lastWorldPause="";
     private Long account;
     private AccountData.Bank bank;
+    private BankHistory history=BankHistory.EMPTY;
     private Planner.Goal goal;
     private AccountData.Skills skills;
     private Set<String> confirmations=Set.of();
@@ -114,7 +115,7 @@ public class GielinorIqPlugin extends Plugin {
             repository.load(hash).whenComplete((saved,error) -> clientThread.invokeLater(() -> {
                 if(!active || generation!=token || !Objects.equals(account,hash)) return;
                 storageWritable=error==null;
-                if(error==null) { bank=saved.bank; goal=saved.goal; skills=saved.skills; confirmations=saved.confirmations; wishlist=saved.wishlist; }
+                if(error==null) { bank=saved.bank; goal=saved.goal; skills=saved.skills; confirmations=saved.confirmations; wishlist=saved.wishlist; history=saved.history; }
                 else storageWarning="Saved data could not be read; persistence disabled to protect your existing file.";
                 profileReady=true;
                 Planner.Goal loaded=goal; Set<String> confirmed=confirmations; post(() -> panel.setAccount(hash,loaded,confirmed));
@@ -135,7 +136,9 @@ public class GielinorIqPlugin extends Plugin {
             ItemContainer container=client.getItemContainer(InventoryID.BANK);
             if(container!=null) {
                 AccountData.Bank newBank=reader.bank(container);
-                if(!bankWasOpen || !sameBank(bank,newBank)) { bank=newBank; dataDirty=true; }
+                if(!bankWasOpen || !sameBank(bank,newBank) || history.newDay(newBank)) {
+                    bank=newBank; history=history.observe(newBank); dataDirty=true;
+                }
                 bankDirty=false;
             }
         }
@@ -148,7 +151,7 @@ public class GielinorIqPlugin extends Plugin {
         else { achievements=reader.achievements(); achievementWait=49; }
         ticks++;
         QuestProgress quests=questScanner.tick(reader::questState);
-        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests,achievements,membersWorld,wishlist);
+        AccountData data=new AccountData(client.getLocalPlayer().getName(),skills,bank,gained,confirmations,advisory,quests,achievements,membersWorld,wishlist,history);
         long current=hash, token=generation; String warning=saveStatus();
         GielinorIqPanel recipient=panel;
         latestRender.offer(() -> { if(active && panel==recipient && generation==token) recipient.render(current,data,warning); });
@@ -206,7 +209,7 @@ public class GielinorIqPlugin extends Plugin {
     private void persist(boolean finalFlush) {
         if(!storageWritable || account==null || !profileReady || (saveInFlight && !finalFlush)) return;
         final long id=account, token=generation;
-        AccountStore.Saved copy=new AccountStore.Saved(bank,goal,skills,confirmations,wishlist);
+        AccountStore.Saved copy=new AccountStore.Saved(bank,goal,skills,confirmations,wishlist,history);
         dataDirty=false; saveInFlight=true;
         repository.save(id,copy).whenComplete((ignored,error) -> clientThread.invokeLater(() -> {
             if(!active || generation!=token || !Objects.equals(account,id)) return;
@@ -222,7 +225,7 @@ public class GielinorIqPlugin extends Plugin {
         if(dataDirty) persist(true);
         latestRender.clear();
         generation++;
-        account=null; bank=null; goal=null; skills=null; confirmations=Set.of(); wishlist=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
+        account=null; bank=null; history=BankHistory.EMPTY; goal=null; skills=null; confirmations=Set.of(); wishlist=Set.of(); advisory=null; profileReady=false; dataDirty=false; saveInFlight=false; unavailableShown=false;
         if(questScanner!=null) questScanner.reset();
         resetAchievements(); lastWorldPause="";
         baseline.clear(); bankDirty=true; bankWasOpen=false; ticks=0; storageWarning=""; storageWritable=false;

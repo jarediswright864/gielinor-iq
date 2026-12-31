@@ -5,7 +5,7 @@ repositories {
 }
 def runeLiteVersion = findProperty('runeLiteVersion') ?: 'latest.release'
 group = 'com.gielinoriq'
-version = '0.6.0'
+version = '0.7.0'
 dependencies {
     compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
     testImplementation group: 'net.runelite', name: 'client', version: runeLiteVersion
@@ -32,4 +32,9 @@ tasks.register('safetyCheck', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.gielinoriq.SafetyCheck'
 }
-tasks.named('check') { dependsOn('coreCheck', 'panelCheck', 'storageCheck', 'safetyCheck') }
+tasks.register('economyCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.gielinoriq.EconomyCheck'
+    jvmArgs '-Djava.awt.headless=true'
+}
+tasks.named('check') { dependsOn('coreCheck', 'panelCheck', 'storageCheck', 'safetyCheck', 'economyCheck') }

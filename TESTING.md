@@ -50,3 +50,14 @@ versus unknown status, membership, bank/worn ownership, missing snapshot, budget
 self-sufficient suppression of prices, untradeable items, wishlist isolation/persistence and UI
 callback/disabled state. Actual pinned/current API CI results are required before Hub submission.
 No OSRS login or game client startup.
+
+
+## v0.7.0 Economy Intelligence
+
+The new economyCheck suite covers same-day replacement, clock rollback, gaps, bounded history,
+legacy schema 1–3 migration and round-trip preserving prior fields, corruption, account isolation,
+savings allocation, known and unknown ownership/quotes, membership and quest gates, self mode,
+wishlist cost, missing materials cost vs full opportunity cost, and UI text. PanelCheck exercises
+the new tabs, self mode, pause and account-switch clearing. Local Gradle wrapper attempted but
+the distribution download is blocked by network restrictions. The pinned and latest-release
+GitHub Actions jobs are the actual build/test gate. No live client launch or OSRS login.

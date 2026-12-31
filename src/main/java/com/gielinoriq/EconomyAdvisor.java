@@ -40,11 +40,11 @@ final class EconomyAdvisor {
         final int quantity;
         final Integer level;
         final List<Need> needs;
-        final Long inputCost,outputValue,net;
+        final Long inputCost,outputValue,net,missingCost;
         final boolean members;
-        Estimate(Recipe recipe,int quantity,Integer level,List<Need> needs,Long inputCost,Long outputValue,boolean members) {
+        Estimate(Recipe recipe,int quantity,Integer level,List<Need> needs,Long inputCost,Long outputValue,Long missingCost,boolean members) {
             this.recipe=recipe; this.quantity=quantity; this.level=level; this.needs=List.copyOf(needs);
-            this.inputCost=inputCost; this.outputValue=outputValue; this.members=members;
+            this.inputCost=inputCost; this.outputValue=outputValue; this.missingCost=missingCost; this.members=members;
             this.net=inputCost==null||outputValue==null?null:outputValue-inputCost;
         }
         boolean skillMet() { return level!=null && level>=recipe.level; }
@@ -54,17 +54,24 @@ final class EconomyAdvisor {
         List<Need> needs=new ArrayList<>();
         Map<Integer,Long> quantities=new HashMap<>();
         if(bank!=null) for(AccountData.Stack item:bank.items) quantities.merge(item.id,item.quantity,Planner::safeAdd);
-        long input=0; boolean complete=true;
+        long input=0,missingCost=0; boolean complete=true,missingKnown=bank!=null;
         for(Material material:recipe.inputs) {
             long required=(long)quantity*material.quantity;
             needs.add(new Need(material,required,bank==null?null:quantities.getOrDefault(material.id,0L)));
             Long price=prices.get(material.id);
             if(price==null||price<=0) complete=false;
             else input=Planner.safeAdd(input,Planner.safeMultiply(required,price));
+            if(bank!=null) {
+                long missing=Math.max(0,required-quantities.getOrDefault(material.id,0L));
+                if(missing>0) {
+                    if(price==null||price<=0) missingKnown=false;
+                    else missingCost=Planner.safeAdd(missingCost,Planner.safeMultiply(missing,price));
+                }
+            }
         }
         Long sale=prices.get(recipe.output.id);
         return new Estimate(recipe,quantity,levels.get(recipe.skill),needs,complete?input:null,
-            sale==null||sale<=0?null:Planner.safeMultiply(sale,(long)quantity*recipe.output.quantity),members);
+            sale==null||sale<=0?null:Planner.safeMultiply(sale,(long)quantity*recipe.output.quantity),missingKnown?missingCost:null,members);
     }
     static long hourly(long gross,int minutes) {
         if(minutes<1 || minutes>1440) throw new IllegalArgumentException("Duration must be 1–1440 minutes");
