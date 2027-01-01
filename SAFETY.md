@@ -120,3 +120,10 @@ Old schema 1–3 data is preserved; unsupported or corrupt schema 4 data blocks 
 History is cleared with the account state on disconnect and world/account transitions. Advice's
 manual self-sufficient setting hides the new economy page, not legacy Bank/Goal. No client launched.
 Independent review and official Hub acceptance are required; ban immunity is not guaranteed.
+
+## v0.7.1 usability changes
+
+The navigation buttons only switch cards in the existing Swing sidebar. The observed world flag
+already available in the account snapshot initializes membership planning; users may override the
+planning setting. No game input, fresh client getters, networking, dependencies, or persisted
+schema changes. Existing offline and account-transition privacy protections are unchanged.

@@ -14,7 +14,10 @@ final class AdvisorPanel extends JPanel {
     private final JComboBox<GearPlanner.Slot> slot=new JComboBox<>(GearPlanner.Slot.values());
     private final JComboBox<GearPlanner.Entry> wanted=new JComboBox<>(GearPlanner.ENTRIES.toArray(new GearPlanner.Entry[0]));
     private final JCheckBox affordable=new JCheckBox("Within budget only");
-    private final JButton toggle=new JButton("Add / remove item");
+    private final JButton toggle=new JButton("Add to wishlist"), funding=new JButton("View funding in Economy");
+    private final ToolTabs pages=new ToolTabs();
+    private Runnable fundingListener=()->{};
+    private boolean membershipOverride;
     private final JEditorPane wishlistText=GielinorIqPanel.area();
     private java.util.function.Consumer<Integer> wishlistListener=item->{};
     private String lastWishlist="";
@@ -30,26 +33,30 @@ final class AdvisorPanel extends JPanel {
 
     AdvisorPanel() {
         super(new BorderLayout(0,4));
-        JPanel choices=new JPanel(new GridLayout(1,2));
+        JPanel choices=new JPanel(new GridLayout(0,1,0,1));
+        members.setToolTipText("Plan members content; defaults to the current world. Change for planning only.");
+        self.setToolTipText("Hide market and budget estimates; plan from observed ownership and materials.");
         choices.add(members); choices.add(self); add(choices,BorderLayout.NORTH);
-        JTabbedPane pages=new JTabbedPane();
         JPanel gear=new JPanel(new BorderLayout(0,4)), economy=new JPanel(new BorderLayout(0,4));
         JPanel gControls=new JPanel(new GridLayout(0,1,0,3));
-        slot.setSelectedItem(GearPlanner.Slot.WEAPON); gControls.add(style); gControls.add(slot); gControls.add(affordable); gControls.add(new JLabel("Acquisition budget (GP)")); gControls.add(budget); gControls.add(cash);
+        slot.setSelectedItem(GearPlanner.Slot.WEAPON); gControls.add(new JLabel("Combat style")); gControls.add(style); gControls.add(new JLabel("Equipment slot")); gControls.add(slot); gControls.add(affordable); gControls.add(new JLabel("Spending limit (GP)")); gControls.add(budget); gControls.add(cash);
         gear.add(gControls,BorderLayout.NORTH); gear.add(GielinorIqPanel.page(gearText),BorderLayout.CENTER);
         JPanel eControls=new JPanel(new GridLayout(0,1,0,3));
         recipe.setPrototypeDisplayValue(EconomyAdvisor.RECIPES.get(1));
-        eControls.add(recipe); eControls.add(new JLabel("Batch size (items made)")); eControls.add(batch); eControls.add(new JLabel("Your estimated minutes")); eControls.add(minutes);
+        eControls.add(new JLabel("Choose a recipe")); eControls.add(recipe); eControls.add(new JLabel("Batch size (items made)")); eControls.add(batch); eControls.add(new JLabel("Your estimated minutes")); eControls.add(minutes);
         economy.add(eControls,BorderLayout.NORTH); economy.add(GielinorIqPanel.page(economyText),BorderLayout.CENTER);
         JPanel wishlist=new JPanel(new BorderLayout(0,4)), wControls=new JPanel(new GridLayout(0,1,0,3));
         wanted.setPrototypeDisplayValue(GearPlanner.ENTRIES.get(0));
-        wControls.add(wanted); wControls.add(toggle);
+        wControls.add(new JLabel("Choose equipment to save"));
+        wControls.add(wanted); wControls.add(toggle); wControls.add(funding);
         wishlist.add(wControls,BorderLayout.NORTH); wishlist.add(GielinorIqPanel.page(wishlistText),BorderLayout.CENTER);
         pages.addTab("Gear",gear); pages.addTab("Resources",economy); pages.addTab("Wishlist",wishlist);
         toggle.addActionListener(e->{if(enabled && snapshot!=null && wanted.getSelectedItem()!=null) wishlistListener.accept(((GearPlanner.Entry)wanted.getSelectedItem()).id);});
+        wanted.addActionListener(e->updateWishlistButton());
+        funding.addActionListener(e->fundingListener.run());
         slot.addActionListener(e->render()); affordable.addActionListener(e->render()); add(pages,BorderLayout.CENTER);
         style.addActionListener(e->render()); recipe.addActionListener(e->render());
-        members.addActionListener(e->render()); self.addActionListener(e->{setControls(enabled);render();});
+        members.addActionListener(e->{membershipOverride=true;render();}); self.addActionListener(e->{setControls(enabled);render();});
         batch.addChangeListener(e->render()); minutes.addChangeListener(e->render());
         budget.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e){render();}
@@ -59,9 +66,17 @@ final class AdvisorPanel extends JPanel {
         cash.addActionListener(e->{if(snapshot!=null && snapshot.bank!=null && !self.isSelected()) budget.setText(Long.toString(snapshot.bank.cash));});
         clear("Waiting for account data.");
     }
+    void openPage(int index) { pages.setSelectedIndex(index); }
+    void setFundingListener(Runnable listener) { fundingListener=listener; }
+    private void updateWishlistButton() {
+        GearPlanner.Entry entry=(GearPlanner.Entry)wanted.getSelectedItem();
+        boolean saved=snapshot!=null && entry!=null && snapshot.wishlist.contains(entry.id);
+        toggle.setText(saved?"Remove from wishlist":"Add to wishlist");
+        toggle.setEnabled(enabled && snapshot!=null && entry!=null);
+    }
     void setWishlistListener(java.util.function.Consumer<Integer> listener) { wishlistListener=listener; }
     void clear(String message) {
-        snapshot=null; enabled=false; style.setSelectedIndex(0); slot.setSelectedItem(GearPlanner.Slot.WEAPON); wanted.setSelectedIndex(0); affordable.setSelected(false); recipe.setSelectedIndex(0);
+        snapshot=null; enabled=false; membershipOverride=false; pages.setSelectedIndex(0); style.setSelectedIndex(0); slot.setSelectedItem(GearPlanner.Slot.WEAPON); wanted.setSelectedIndex(0); affordable.setSelected(false); recipe.setSelectedIndex(0);
         members.setSelected(false); self.setSelected(false); budget.setText("0"); batch.setValue(100); minutes.setValue(60);
         setControls(false); lastGear=lastEconomy=lastWishlist="";
         gearText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
@@ -77,10 +92,14 @@ final class AdvisorPanel extends JPanel {
         wishlistText.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
     }
     void setControls(boolean on) {
-        enabled=on; slot.setEnabled(on); wanted.setEnabled(on); toggle.setEnabled(on); affordable.setEnabled(on && !self.isSelected()); style.setEnabled(on); recipe.setEnabled(on); members.setEnabled(on); self.setEnabled(on); batch.setEnabled(on); minutes.setEnabled(on && !self.isSelected());
+        enabled=on; slot.setEnabled(on); wanted.setEnabled(on); updateWishlistButton(); funding.setEnabled(on && !self.isSelected()); affordable.setEnabled(on && !self.isSelected()); style.setEnabled(on); recipe.setEnabled(on); members.setEnabled(on); self.setEnabled(on); batch.setEnabled(on); minutes.setEnabled(on && !self.isSelected());
         budget.setEnabled(on && !self.isSelected()); cash.setEnabled(on && !self.isSelected() && snapshot!=null && snapshot.bank!=null);
     }
-    void update(AccountData data) { snapshot=data; setControls(true); render(); }
+    void update(AccountData data) {
+        snapshot=data;
+        if(!membershipOverride) members.setSelected(data.membersWorld);
+        setControls(true); render();
+    }
     boolean membersSelected(){return members.isSelected();}
     boolean selfSelected(){return self.isSelected();}
     EquipmentAdvisor.Style selectedStyle(){return (EquipmentAdvisor.Style)style.getSelectedItem();}
@@ -132,7 +151,7 @@ final class AdvisorPanel extends JPanel {
         if(!gh.equals(lastGear)) { GielinorIqPanel.replaceContent(gearText,gh); lastGear=gh; }
         StringBuilder w=new StringBuilder(section("YOUR EQUIPMENT WISHLIST"))
             .append(metric("Saved items",Integer.toString(snapshot.wishlist.size())));
-        if(snapshot.wishlist.isEmpty()) w.append(sub("Select an item above and use Add / remove item to save it locally."));
+        if(snapshot.wishlist.isEmpty()) w.append(sub("Choose an item and click Add to wishlist. Then open Economy funding to plan the cost."));
         for(GearPlanner.Entry e:GearPlanner.ENTRIES) if(snapshot.wishlist.contains(e.id))
             w.append(gearRow(new GearPlanner.Result(e,snapshot,amount==null?0:amount,member,iron),iron));
         w.append("<p>").append(sub("Wishlist saved per account. No purchases or gear changes are performed.")).append("</p>");
@@ -144,7 +163,7 @@ final class AdvisorPanel extends JPanel {
         StringBuilder m=new StringBuilder(section("RESOURCE PLAN"))
             .append(metric("Planned output",Planner.gp((long)e.quantity*e.recipe.output.quantity)+" items"))
             .append("<p>").append(sub((e.skillMet()?"Listed skill met":e.recipe.skill+" "+(e.level==null?"?":e.level)+"/"+e.recipe.level)+" · "+e.recipe.note)).append("</p>");
-        if(!e.members) m.append("<p>").append(sub("Members-only method; select Members only if applicable.")).append("</p>");
+        if(!e.members) m.append("<p>").append(sub("Members-only method; select Members only if you are planning members content.")).append("</p>");
         for(EconomyAdvisor.Need need:e.needs) {
             m.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>").append(esc(need.material.name)).append("</b><br>")
                 .append(sub("Required: "+Planner.gp(need.required))).append("<br>")

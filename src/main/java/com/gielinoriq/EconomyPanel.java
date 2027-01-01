@@ -12,8 +12,10 @@ final class EconomyPanel extends JPanel {
     private static final long serialVersionUID=1L;
     private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("MMM d, yyyy",Locale.US).withZone(ZoneOffset.UTC);
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("MMM d, HH:mm 'UTC'",Locale.US).withZone(ZoneOffset.UTC);
-    private final JTabbedPane pages=new JTabbedPane();
+    private final ToolTabs pages=new ToolTabs();
     private final JEditorPane overview=GielinorIqPanel.area(), historyView=GielinorIqPanel.area(), gearView=GielinorIqPanel.area();
+    private final JButton savings=new JButton("Set / edit savings goal"), bankLink=new JButton("View saved bank"),
+        wishlist=new JButton("Edit wishlist"), resources=new JButton("Plan skilling supplies"), settings=new JButton("Planning settings");
     private final JComboBox<Integer> range=new JComboBox<>(new Integer[]{7,30,90});
     private final JComboBox<EquipmentAdvisor.Style> style=new JComboBox<>(EquipmentAdvisor.Style.values());
     private AccountData data;
@@ -22,31 +24,53 @@ final class EconomyPanel extends JPanel {
     private String lastOverview="",lastHistory="",lastGear="";
     EconomyPanel() {
         super(new BorderLayout());
-        pages.addTab("Overview",GielinorIqPanel.page(overview));
+        JPanel summary=new JPanel(new BorderLayout(0,4));
+        JPanel summaryActions=new JPanel(new BorderLayout(0,3));
+        JPanel basicActions=new JPanel(new java.awt.GridLayout(0,1,0,3));
+        basicActions.add(savings); basicActions.add(resources);
+        summaryActions.add(basicActions,BorderLayout.CENTER); summaryActions.add(settings,BorderLayout.SOUTH);
+        summary.add(summaryActions,BorderLayout.NORTH);
+        summary.add(GielinorIqPanel.page(overview),BorderLayout.CENTER);
+        pages.addTab("Overview",summary);
         JPanel history=new JPanel(new BorderLayout(0,4));
         JPanel historyControls=new JPanel(new BorderLayout());
         historyControls.add(new JLabel("Observed days"),BorderLayout.WEST); historyControls.add(range,BorderLayout.EAST);
-        history.add(historyControls,BorderLayout.NORTH); history.add(GielinorIqPanel.page(historyView),BorderLayout.CENTER);
+        JPanel historyActions=new JPanel(new java.awt.GridLayout(0,1,0,3));
+        historyActions.add(historyControls); historyActions.add(bankLink);
+        history.add(historyActions,BorderLayout.NORTH); history.add(GielinorIqPanel.page(historyView),BorderLayout.CENTER);
         pages.addTab("History",history);
         JPanel gear=new JPanel(new BorderLayout(0,4));
-        gear.add(style,BorderLayout.NORTH); gear.add(GielinorIqPanel.page(gearView),BorderLayout.CENTER);
+        JPanel fundingActions=new JPanel(new java.awt.GridLayout(0,1,0,3));
+        fundingActions.add(wishlist); fundingActions.add(new JLabel("Combat style")); fundingActions.add(style);
+        gear.add(fundingActions,BorderLayout.NORTH); gear.add(GielinorIqPanel.page(gearView),BorderLayout.CENTER);
         pages.addTab("Funding",gear);
         add(pages,BorderLayout.CENTER);
         pages.addChangeListener(e->render());
         range.addActionListener(e->render()); style.addActionListener(e->render());
         clear("Waiting for account data.");
     }
+    void setNavigation(Runnable openSavings,Runnable openWishlist,Runnable openBank,Runnable openResources,Runnable openSettings) {
+        savings.addActionListener(e->openSavings.run()); wishlist.addActionListener(e->openWishlist.run());
+        bankLink.addActionListener(e->openBank.run()); resources.addActionListener(e->openResources.run());
+        settings.addActionListener(e->openSettings.run());
+    }
+    void openOverview() { pages.setSelectedIndex(0); }
+    void openFunding() { pages.setSelectedIndex(2); }
+    private void setActions(boolean active) {
+        savings.setEnabled(active && !self); bankLink.setEnabled(active && !self);
+        wishlist.setEnabled(active); resources.setEnabled(active); settings.setEnabled(active); settings.setVisible(active && self);
+    }
     void clear(String message) {
         data=null; goal=null; self=false;
         range.setSelectedIndex(0); style.setSelectedIndex(0);
-        range.setEnabled(false); style.setEnabled(false);
+        range.setEnabled(false); style.setEnabled(false); setActions(false);
         String content=GielinorIqPanel.html(GielinorIqPanel.esc(message));
         overview.setText(content); historyView.setText(content); gearView.setText(content);
         lastOverview=lastHistory=lastGear="";
     }
     void update(AccountData snapshot,Planner.Goal active,boolean selfSufficient) {
         data=snapshot; goal=active; self=selfSufficient;
-        range.setEnabled(!self); style.setEnabled(!self);
+        range.setEnabled(!self); style.setEnabled(!self); setActions(true);
         render();
     }
     private static String metric(String a,String b){return GielinorIqPanel.metric(a,b);}
@@ -58,7 +82,7 @@ final class EconomyPanel extends JPanel {
     private void render() {
         if(data==null) return;
         if(self) {
-            String hidden=GielinorIqPanel.html(section("SELF-SUFFICIENT MODE")+sub("Market estimates, history and gear funding hidden. Use Advice > Resources for item quantities."));
+            String hidden=GielinorIqPanel.html(section("SELF-SUFFICIENT MODE")+sub("Market estimates, history and gear funding are hidden in this mode. Open Planning settings to change it, or Plan skilling supplies for quantities."));
             lastOverview=replace(overview,lastOverview,hidden);
             lastHistory=replace(historyView,lastHistory,hidden);
             lastGear=replace(gearView,lastGear,hidden);
@@ -78,7 +102,8 @@ final class EconomyPanel extends JPanel {
     }
     static String overview(AccountData d,Planner.Goal goal) {
         Long available=EconomyIntelligence.availableCash(d.bank,goal);
-        StringBuilder b=new StringBuilder(section("ECONOMY INTELLIGENCE"));
+        StringBuilder b=new StringBuilder(section("YOUR MONEY PLAN"))
+            .append(sub("Open your bank in-game, set a savings goal, then use Funding to plan equipment."));
         if(d.bank==null) b.append(sub("Open the main bank to capture your first estimate."));
         else b.append(metric("Last estimated bank value",gp(d.bank.total)))
             .append(metric("Bank coins + tokens",gp(d.bank.cash)))
@@ -86,12 +111,12 @@ final class EconomyPanel extends JPanel {
             .append(metric("Cash after allocated savings",gp(available)))
             .append(sub("Conservatively subtracts your manually allocated goal savings from last-observed bank cash. Does not reserve or move GP."));
         b.append(section("SAVINGS GOAL"));
-        if(goal==null) b.append(sub("No saved goal. Set a target in Goal."));
+        if(goal==null) b.append(sub("No goal saved. Use Set / edit savings goal above."));
         else b.append("<p><b>").append(esc(goal.name)).append("</b></p>")
             .append(metric("Progress",goal.percent()+"%"))
             .append(sub(gp(goal.saved)+" allocated / "+gp(goal.target)+" target"))
             .append(metric("Remaining",gp(goal.remaining())))
-            .append(sub(Double.isNaN(goal.hours())?"Set your estimated GP/hour in Goal.":String.format(Locale.US,"%.1f hours at your own estimated rate.",goal.hours())));
+            .append(sub(Double.isNaN(goal.hours())?"Enter an estimated GP/hour in Savings goal to estimate time.":String.format(Locale.US,"%.1f hours at your own estimated rate.",goal.hours())));
         b.append(section("PRICE SOURCE")).append(sub("Uses RuneLite's cached item prices. Bank totals exclude unpriced items and other storage; not liquidation or real-time GE quotes."));
         return b.toString();
     }
@@ -120,7 +145,7 @@ final class EconomyPanel extends JPanel {
         EconomyIntelligence.Wishlist w=EconomyIntelligence.wishlist(d,cash);
         StringBuilder b=new StringBuilder(section("WISHLIST FUNDING"))
             .append(metric("Cash after allocated savings",gp(cash)));
-        if(w.entries.isEmpty()) b.append(sub("Save equipment in Advice > Wishlist to estimate the cost."));
+        if(w.entries.isEmpty()) b.append(sub("Click Edit wishlist above, choose equipment and add it to your wishlist. Return here for its estimated cost."));
         else {
             b.append(metric("Known unowned market subtotal",gp(w.knownCost)))
                 .append(sub(w.priced+" priced · "+w.owned+" observed owned · "+w.unknown+" unknown ownership · "+w.unpriced+" missing prices · "+w.nonMarket+" non-market"));
@@ -142,7 +167,7 @@ final class EconomyPanel extends JPanel {
         }
         b.append(sub("Individual curated options sorted by cost, not damage or best-in-slot. Not a complete loadout; owned variants and other storage may be missed. Options use the current world membership and observed listed requirements. Confirm in-game."));
         b.append(sub(d.advisory.priceUpdated<=0?"Price sample unavailable.":"RuneLite price cache sampled "+time(d.advisory.priceUpdated)+". Quotes may be older."));
-        b.append(sub("For supply and skilling estimates, see Advice > Resources. No automatic purchases or sales."));
+        b.append(sub("For supply and skilling estimates, choose Plan skilling supplies on Overview. No automatic purchases or sales."));
         return b.toString();
     }
 }
