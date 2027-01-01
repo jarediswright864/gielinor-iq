@@ -16,23 +16,33 @@ final class FocusPanel extends JPanel {
         @Override public String toString(){return label;}
     }
     private final JComboBox<Area> area=new JComboBox<>(Area.values());
-    private final JButton settings=new JButton("Adjust in Advice");
+    private final JButton settings=new JButton("Open gear planner");
     private final JEditorPane view=GielinorIqPanel.area();
     private final AdvisorPanel advice;
     private AccountData data;
     private Planner.Goal goal;
     private Set<String> confirmations=Set.of();
     private String last="";
-    FocusPanel(AdvisorPanel advice,Runnable openAdvice) {
+    FocusPanel(AdvisorPanel advice,java.util.function.Consumer<Area> openTool) {
         super(new BorderLayout(0,4));this.advice=advice;
         JPanel controls=new JPanel(new java.awt.GridLayout(0,1,0,3));
-        controls.add(area);controls.add(settings);add(controls,BorderLayout.NORTH);
+        controls.add(new JLabel("Choose a priority area")); controls.add(area);controls.add(settings);add(controls,BorderLayout.NORTH);
         add(GielinorIqPanel.page(view),BorderLayout.CENTER);
-        area.addActionListener(e->render());settings.addActionListener(e->openAdvice.run());
+        area.addActionListener(e->{updateActionLabel();render();});settings.addActionListener(e->openTool.accept((Area)area.getSelectedItem()));
         clear("Waiting for account data.");
     }
+    private void updateActionLabel() {
+        switch((Area)area.getSelectedItem()) {
+            case QUESTS: case ENDGAME: settings.setText("Open quest planner"); break;
+            case SKILLS: settings.setText("View skills"); break;
+            case SAVINGS: settings.setText("Edit savings goal"); break;
+            case RESOURCES: settings.setText("Open resource planner"); break;
+            case GEAR: settings.setText("Open gear planner"); break;
+            default: settings.setText("Gear & resource settings"); break;
+        }
+    }
     void clear(String message) {
-        data=null;goal=null;confirmations=Set.of();area.setSelectedIndex(0);area.setEnabled(false);settings.setEnabled(false);
+        data=null;goal=null;confirmations=Set.of();area.setSelectedIndex(0);updateActionLabel();area.setEnabled(false);settings.setEnabled(false);
         last="";view.setText(GielinorIqPanel.html(GielinorIqPanel.esc(message)));
     }
     void update(AccountData data,Planner.Goal goal,Set<String> confirmations) {
@@ -54,10 +64,10 @@ final class FocusPanel extends JPanel {
         boolean members=advice.membersSelected(),self=advice.selfSelected();
         Long budget=advice.enteredBudget(); int batch=advice.batchSize();
         StringBuilder b=new StringBuilder(section("YOUR ACCOUNT PLAN"))
-            .append("<p>").append(sub("Static planning, not live gameplay guidance. Settings from Advice: "+(members?"Members":"Membership not selected")+" · "+(self?"Self-sufficient":"Market estimates"))).append("</p>");
+            .append("<p>").append(sub("Static planning, not live gameplay guidance. Settings from Gear & supplies: "+(members?"Members":"Membership not selected")+" · "+(self?"Self-sufficient":"Market estimates"))).append("</p>");
         if(show(Area.QUESTS)) {
             b.append(section("QUEST READINESS"));
-            if(!members) b.append(sub("Curated quests are members-only. Select Members in Advice if applicable."));
+            if(!members) b.append(sub("Curated quests are members-only. Open Gear & supplies to change membership planning."));
             else {
                 int count=0;
                 java.util.List<PersonalAdvisor.Quest> quests=PersonalAdvisor.quests(data,confirmations);
@@ -70,7 +80,7 @@ final class FocusPanel extends JPanel {
                     if(r.listedChecksMet()) detail+=" All listed checks met; verify actual eligibility.";
                     b.append(card(r.target.name,detail));
                 }
-                b.append("<p>").append(sub("Ranked by known total XP gap, not completion time; other prerequisites may apply. Use Plan to review checklists.")).append("</p>");
+                b.append("<p>").append(sub("Ranked by known total XP gap, not completion time; other prerequisites may apply. Choose Quests to review checklists.")).append("</p>");
             }
         }
         if(show(Area.ENDGAME) && (area.getSelectedItem()==Area.ENDGAME || Progression.TARGETS.stream().allMatch(t->Progression.state(t,data.quests)==QuestProgress.State.FINISHED))) b.append(GielinorIqPanel.endgame(data));
@@ -111,12 +121,12 @@ final class FocusPanel extends JPanel {
                 if(!self && e.net!=null) detail+=" · Gross full-batch estimate "+Planner.gp(e.net)+" GP before tax";
                 b.append(card(e.recipe.name,detail));
             }
-            b.append("<p>").append(sub("Material quantities do not guarantee production eligibility. Check tools, other requirements and price movement in Advice.")).append("</p>");
+            b.append("<p>").append(sub("Material quantities do not guarantee production eligibility. Check tools, other requirements and price movement in Gear & supplies.")).append("</p>");
         }
         if(show(Area.SAVINGS)) {
             b.append(section("SAVINGS TARGET"));
             if(self) b.append(sub("Market-based savings hidden in self-sufficient mode."));
-            else if(goal==null) b.append(sub("No savings target saved. Set one in Goal."));
+            else if(goal==null) b.append(sub("No savings target saved. Open Savings goal to set one."));
             else b.append(card(goal.name,goal.percent()+"% allocated · "+Planner.gp(goal.remaining())+" GP remaining"+(Double.isNaN(goal.hours())?"":String.format(Locale.US," · %.1f hours at your entered rate",goal.hours()))));
         }
         b.append(section("DATA STATUS")).append("<p>").append(sub(data.bank==null?"Bank snapshot unavailable":"Last bank snapshot: "+stamp(data.bank.updated))).append("<br>")

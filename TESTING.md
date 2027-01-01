@@ -61,3 +61,11 @@ wishlist cost, missing materials cost vs full opportunity cost, and UI text. Pan
 the new tabs, self mode, pause and account-switch clearing. Local Gradle wrapper attempted but
 the distribution download is blocked by network restrictions. The pinned and latest-release
 GitHub Actions jobs are the actual build/test gate. No live client launch or OSRS login.
+
+## v0.7.1 usability regression coverage
+
+PanelCheck exercises the actual narrow Swing sidebar, task shortcuts, contextual Next steps
+navigation, direct Economy/savings/wishlist/resources links, membership defaults and manual
+override, account isolation and disabled editing while offline. Existing core, economy, storage
+and safety suites remain mandatory. Local synthetic previews use the production panel code
+without starting RuneLite. Full pinned/current RuneLite builds will run on GitHub Actions.

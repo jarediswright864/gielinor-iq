@@ -1,22 +1,22 @@
-# Gielinor IQ — Economy Intelligence / 0.7.0
+# Gielinor IQ — Usability and Navigation / 0.7.1
 
 A local-first account intelligence plugin for Old School RuneScape on RuneLite.
-This source is a **development update**; v0.6.0 was published through Plugin Hub. v0.7.0 requires separate review. It is not affiliated with Jagex or RuneLite.
+This source is a **development update**; v0.7.0 was published through Plugin Hub. v0.7.1 requires separate review. It is not affiliated with Jagex or RuneLite.
 
 ## What works in this preview
 
 **Account safety:** this unapproved build is intended for offline developer testing only. Do not sign in to RuneLite with this unapproved plugin loaded on any account. Use only the official Plugin Hub distribution if accepted and still compliant. Explicit installation from Plugin Hub is the opt-in; once installed, the plugin follows standard RuneLite enablement and can be disabled normally. See SAFETY.md.
 
-- **Home**: account name, total base level, lifetime XP, session XP, last bank valuation and a curated set of next skill milestones ranked by levels remaining (not estimated completion time).
+- **Home**: task shortcuts for common workflows, account name, total base level, lifetime XP, session XP, last bank valuation and a curated set of next skill milestones ranked by levels remaining (not estimated completion time).
 - **Bank**: captures the visible main bank's item container when opened or changed, omits placeholders and bank fillers, canonicalizes item IDs, values stacks using RuneLite's cached prices, counts unpriced stacks and shows the 10 highest-value stacks. Coins and platinum tokens use face value. It saves a timestamped account-specific snapshot.
 - **Skills**: reads base level and XP for every supported skill, including Sailing on current RuneLite, and displays XP gains since the plugin began tracking the current login. Compact local saves preserve the latest skill snapshot.
-- **Goal**: choose a target, allocated savings and estimated GP/hour, enter values such as `1.5b` or `800k`, and see remaining GP, progress and estimated hours. The optional **Use bank cash** button fills the input from the last bank snapshot; you must click Save goal to commit it.
-- **Plan**: quest journal status, counts, unfinished list and four curated quest checklists (Song of the Elves, Dragon Slayer II, Monkey Madness II, Sins of the Father), base-level and remaining-XP requirements, and automatic quest prerequisite checks and manually confirmed non-quest or unknown prerequisites saved per character. Unknown values remain unknown; the checklist does not guarantee eligibility.
-- **Advice / Gear**: ten curated weapon choices across melee, ranged and magic. Shows observed main-hand and owned/not-seen/unknown status, listed level and membership gates, quest caveats and acquisition budget based on cached prices. Not a DPS model.
-- **Advice / Resources**: batch calculator for unstrung maple/yew longbows and ruby bracelets. Shows last-bank resource counts, missing materials, cached input opportunity cost, output value, gross margin before tax and estimated GP/hour using your own duration.
-- **Focus**: personalized checklist combining the four quest targets, one upcoming milestone per skill, observed and budget-filtered weapon options, banked resource quantities and saved savings goal. Filter by topic; preferences come from Advice. Quest and skill rankings use remaining known XP, not estimated time or optimal routes. Unknown quest XP is placed after known values; completed or unknown quest targets are excluded from Focus. Endgame shows XP to 99 and manual diary/combat/collection goals.
+- **Savings goal**: choose a target, allocated savings and estimated GP/hour, enter values such as `1.5b` or `800k`, and see remaining GP, progress and estimated hours. The optional **Use bank cash** button fills the input from the last bank snapshot; you must click Save goal to commit it.
+- **Quests & unlocks**: quest journal status, counts, unfinished list and four curated quest checklists (Song of the Elves, Dragon Slayer II, Monkey Madness II, Sins of the Father), base-level and remaining-XP requirements, and automatic quest prerequisite checks and manually confirmed non-quest or unknown prerequisites saved per character. Unknown values remain unknown; the checklist does not guarantee eligibility.
+- **Gear & supplies / Gear**: ten curated weapon choices across melee, ranged and magic. Shows observed main-hand and owned/not-seen/unknown status, listed level and membership gates, quest caveats and acquisition budget based on cached prices. Not a DPS model.
+- **Gear & supplies / Resources**: batch calculator for unstrung maple/yew longbows and ruby bracelets. Shows last-bank resource counts, missing materials, cached input opportunity cost, output value, gross margin before tax and estimated GP/hour using your own duration.
+- **Next steps**: personalized checklist combining the four quest targets, one upcoming milestone per skill, observed and budget-filtered weapon options, banked resource quantities and saved savings goal. Filter by topic; preferences come from Gear & supplies. Quest and skill rankings use remaining known XP, not estimated time or optimal routes. Unknown quest XP is placed after known values; completed or unknown quest targets are excluded from Next steps. Endgame shows XP to 99 and manual diary/combat/collection goals.
 - **Economy**: bank estimate history (one observation per UTC day, up to 90 observed days), cash less allocated savings, goal progress, wishlist funding and individually affordable gear options. Existing resource recipes now estimate the cost of missing materials separately from the opportunity cost of all inputs.
-- **Self-sufficient mode**: manual session-only selector hides market estimates in Advice, Focus and Economy, prioritizing material quantities and observed ownership. Membership is also manually selected; this is not automatic Ironman detection.
+- **Self-sufficient mode**: manual session-only selector hides market estimates in Gear & supplies, Next steps and Economy, prioritizing material quantities and observed ownership. Membership defaults to the observed world with a manual session override; this is not automatic Ironman detection.
 - **Storage**: account-specific files confined to RuneLite's plugin directory via its restricted Filepath API; serialized background IO and atomic replacement when supported. Only ordinary worlds with no special flags, or MEMBERS/SKILL_TOTAL flags, are tracked; new/unknown and special world flags pause tracking. No external registration, subscription, own network requests, credentials, botting, game actions or input simulation.
 
 ## Offline development checks (Windows)
@@ -70,7 +70,7 @@ Snapshot values are estimates, not guaranteed GE sale prices; untradable/unprice
 | `Planner` | Pure, testable milestones, goal math, GP parsing and formatting |
 | `AccountStore` | Schema-versioned profile persistence with validated reads and atomic replacement |
 | `ProfileRepository` | Ordered background reads/writes on RuneLite's executor |
-| `GielinorIqPanel` | Native Swing PluginPanel with eight tabs, status and input |
+| `GielinorIqPanel` | Native Swing PluginPanel with a task menu and eight pages, status and input |
 
 The PersonalAdvisor domain module and FocusPanel consume existing immutable snapshots; the storage schema is 4 for bank history. No new game API reads or runtime dependencies. The domain model deliberately does not require RuneLite API classes. Progression, EquipmentAdvisor and EconomyAdvisor are pure domain calculations; AdvisorPanel is the native Swing advice view; RuneLiteProfileStorage handles only confined profile files, and SafetyCheck tests the production source API perimeter. Future modules can take immutable snapshots and produce UI-ready recommendations without adding gameplay actions. API capture stays on the game thread, file access stays off it, and UI changes are queued on Swing's EDT.
 
@@ -125,3 +125,17 @@ is checked. Membership and self-sufficient controls remain manually selected.
   external price requests, networks, data sharing or dependencies. Self-sufficient mode hides
   Economy market estimates; legacy Bank/Goal values remain visible by design.
 - This version is not yet submitted or approved. Offline CI must pass before updating Plugin Hub.
+
+## v0.7.1 — Usability and navigation
+
+- Start at Home: choose a task (next goal, quest, bank/spending, savings goal, gear or supplies).
+  Use the full-width tool selector to switch to the remaining account views. The previous main
+  tabs are now descriptive pages in this selector; the gear and economy sections use compact single-row selectors.
+- Economy Overview links directly to the savings form and supplies planner; Funding links
+  to the wishlist; the wishlist links back to Funding. History links to the saved bank view.
+  To collect or refresh bank information, open your main bank normally in the game.
+- The quest and resource forms label the required inputs, the wishlist button describes
+  whether the selected item is being added or removed, and Next steps opens the corresponding tool.
+- Membership planning defaults to the currently observed world, unless the player chooses
+  a manual override for their session. Self-sufficient mode remains manually selected.
+- No new client getters, network access, dependencies, profile fields or game interactions.

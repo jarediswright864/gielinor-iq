@@ -19,8 +19,21 @@ final class GielinorIqPanel extends PluginPanel {
     private final JCheckBox confirmed=new JCheckBox("Confirmed manually");
     private final AdvisorPanel advisors=new AdvisorPanel();
     private final EconomyPanel economy=new EconomyPanel();
-    private final JTabbedPane tabs=new JTabbedPane();
-    private final FocusPanel focus=new FocusPanel(advisors,()->tabs.setSelectedComponent(advisors));
+    enum Section {
+        HOME("Home"), NEXT("Next steps"), QUESTS("Quests & unlocks"), SKILLS("Skills"),
+        BANK("Bank"), SAVINGS("Savings goal"), TOOLS("Gear & supplies"), ECONOMY("Economy");
+        final String label;
+        Section(String label) { this.label=label; }
+        @Override public String toString() { return label; }
+    }
+    private final JComboBox<Section> navigation=new JComboBox<>(Section.values());
+    private final CardLayout cardLayout=new CardLayout();
+    private final JPanel cards=new JPanel(cardLayout);
+    private final Map<Section,JComponent> views=new EnumMap<>(Section.class);
+    private final java.util.List<JButton> taskButtons=new ArrayList<>();
+    private final JLabel startHint=label("Log in to begin",MUTED,11);
+    private final FocusPanel focus=new FocusPanel(advisors,this::openFocusTool);
+    private final JButton returnEconomy=new JButton("Back to Economy");
     private Planner.Goal activeGoal;
     private Set<String> confirmations=Set.of();
     private final JPanel goalPage=column();
@@ -43,20 +56,50 @@ final class GielinorIqPanel extends PluginPanel {
         heading.add(label("GIELINOR IQ",GOLD,19));
         heading.add(Box.createVerticalStrut(6)); heading.add(accountLabel);
         add(heading,BorderLayout.NORTH);
-        tabs.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,11));
-        tabs.addTab("Home",page(overview)); tabs.addTab("Bank",page(bankView)); tabs.addTab("Skills",page(skills)); JScrollPane goalScroll=new JScrollPane(goalPage);
+        heading.add(Box.createVerticalStrut(5));
+        heading.add(label("Choose a tool",MUTED,11));
+        navigation.setAlignmentX(Component.LEFT_ALIGNMENT);
+        navigation.setMaximumSize(new Dimension(Integer.MAX_VALUE,28));
+        heading.add(navigation);
+        navigation.setToolTipText("Jump to any planner; Home has a quick-start guide.");
+        JPanel home=new JPanel(new BorderLayout(0,5));
+        JPanel tasks=new JPanel(new GridLayout(0,1,0,3));
+        tasks.setBorder(new EmptyBorder(4,1,4,1));
+        tasks.add(label("What do you want to do?",GOLD,13));
+        tasks.add(startHint);
+        tasks.add(task("Find my next goal",()->showSection(Section.NEXT)));
+        tasks.add(task("Plan a quest",()->showSection(Section.QUESTS)));
+        tasks.add(task("Review bank / spending",()->{economy.openOverview();showSection(Section.ECONOMY);}));
+        tasks.add(task("Set a savings goal",()->showSection(Section.SAVINGS)));
+        tasks.add(task("Choose gear / wishlist",()->openAdvice(0)));
+        tasks.add(task("Plan skilling supplies",()->openAdvice(1)));
+        home.add(tasks,BorderLayout.NORTH); home.add(page(overview),BorderLayout.CENTER);
+        addView(Section.HOME,home);
+        addView(Section.BANK,page(bankView)); addView(Section.SKILLS,page(skills));
+        JScrollPane goalScroll=new JScrollPane(goalPage);
         goalScroll.setBorder(null); goalScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        tabs.addTab("Goal",goalScroll);
+        addView(Section.SAVINGS,goalScroll);
         JPanel planPage=new JPanel(new BorderLayout(0,4));
         JPanel planControls=new JPanel(new GridLayout(0,1,0,3));
+        planControls.add(new JLabel("Choose a quest"));
         planControls.add(planChoice);
         conditionChoice.setPrototypeDisplayValue(new Progression.Condition("","Select prerequisite"));
+        planControls.add(new JLabel("Check a prerequisite"));
         planControls.add(conditionChoice); planControls.add(confirmed);
+        confirmed.setToolTipText("Only check manually when you have met the selected requirement.");
         planPage.add(planControls,BorderLayout.NORTH);
         planPage.add(page(roadmap),BorderLayout.CENTER);
         advisors.setWishlistListener(item->{if(account!=null && current!=null && !paused) onWishlist.accept(account,item);});
-        tabs.addTab("Plan",planPage); tabs.addTab("Advice",advisors); tabs.addTab("Focus",focus); tabs.addTab("Economy",economy);
-        tabs.addChangeListener(e -> { refreshFocus(); refreshEconomy(); });
+        addView(Section.QUESTS,planPage); addView(Section.TOOLS,advisors);
+        addView(Section.NEXT,focus); addView(Section.ECONOMY,economy);
+        economy.setNavigation(()->showSection(Section.SAVINGS),()->openAdvice(2),
+            ()->showSection(Section.BANK),()->openAdvice(1),()->openAdvice(0));
+        advisors.setFundingListener(()->{economy.openFunding();showSection(Section.ECONOMY);});
+        navigation.addActionListener(e -> {
+            Section selected=selectedSection();
+            cardLayout.show(cards,selected.name());
+            refreshFocus(); refreshEconomy();
+        });
         planChoice.addActionListener(e -> { updateConditions(); renderPlan(); });
         conditionChoice.addActionListener(e -> syncConfirmation());
         confirmed.addActionListener(e -> {
@@ -68,10 +111,12 @@ final class GielinorIqPanel extends PluginPanel {
             onConfirm.accept(account,confirmations); renderPlan(); refreshFocus();
         });
         updateConditions();
-        add(tabs,BorderLayout.CENTER);
+        add(cards,BorderLayout.CENTER);
         status.setVerticalAlignment(SwingConstants.TOP); add(status,BorderLayout.SOUTH);
         goalPage.setBorder(new EmptyBorder(10,8,10,8));
-        goalPage.add(label("Savings planner",GOLD,15)); goalPage.add(Box.createVerticalStrut(8));
+        goalPage.add(label("Savings planner",GOLD,15)); goalPage.add(Box.createVerticalStrut(5));
+        goalPage.add(label("<html>Enter what you want, its cost, and GP already set aside. Save to update Economy.</html>",MUTED,11));
+        goalPage.add(Box.createVerticalStrut(8));
         addField("Goal name",name,"e.g. Bow of faerdhinen");
         addField("Target GP",target,"e.g. 150m");
         addField("Allocated savings",saved,"e.g. 25m");
@@ -80,7 +125,9 @@ final class GielinorIqPanel extends PluginPanel {
         goalPage.add(Box.createVerticalStrut(12));
         progress.setStringPainted(true); progress.setForeground(GREEN); progress.setAlignmentX(Component.LEFT_ALIGNMENT); progress.setMaximumSize(new Dimension(Integer.MAX_VALUE,19));
         progress.setPreferredSize(new Dimension(160,19)); goalPage.add(progress); goalPage.add(Box.createVerticalStrut(8)); goalPage.add(goalSummary);
-        goalPage.add(Box.createVerticalStrut(6)); goalPage.add(label("<html>Use actual allocated GP, not total bank value. Rates are your estimates.</html>",MUTED,11));
+        goalPage.add(Box.createVerticalStrut(6)); goalPage.add(label("<html>Use GP you intend to save, not total bank value. Rate is optional (0 = unknown).</html>",MUTED,11));
+        goalPage.add(Box.createVerticalStrut(5)); goalPage.add(returnEconomy);
+        returnEconomy.addActionListener(e->{economy.openOverview();showSection(Section.ECONOMY);});
         saveButton.addActionListener(e -> {
             if(account==null) return;
             try {
@@ -93,6 +140,39 @@ final class GielinorIqPanel extends PluginPanel {
             if(current!=null && current.bank!=null) saved.setText(Long.toString(current.bank.cash));
         });
         showOffline("Log in to view your account.");
+    }
+    private JButton task(String title,Runnable action) {
+        JButton button=new JButton(title);
+        button.setFont(new Font(Font.SANS_SERIF,Font.BOLD,11));
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        button.setMargin(new Insets(3,6,3,6));
+        button.addActionListener(e->action.run());
+        taskButtons.add(button);
+        return button;
+    }
+    private void addView(Section section,JComponent view) {
+        views.put(section,view);
+        cards.add(view,section.name());
+    }
+    // Navigation is entirely inside the plugin sidebar; it never opens an in-game interface.
+    void showSection(Section section) {
+        navigation.setSelectedItem(section);
+        cardLayout.show(cards,section.name());
+    }
+    Section selectedSection() { return (Section)navigation.getSelectedItem(); }
+    JComponent sectionView(Section section) { return views.get(section); }
+    private void openAdvice(int page) {
+        advisors.openPage(page);
+        showSection(Section.TOOLS);
+    }
+    private void openFocusTool(FocusPanel.Area area) {
+        switch(area) {
+            case QUESTS: case ENDGAME: showSection(Section.QUESTS); break;
+            case SKILLS: showSection(Section.SKILLS); break;
+            case SAVINGS: showSection(Section.SAVINGS); break;
+            case RESOURCES: openAdvice(1); break;
+            default: openAdvice(0); break;
+        }
     }
     private void addField(String title,JTextField field,String hint) {
         goalPage.add(label(title,MUTED,11)); field.setToolTipText(hint);
@@ -132,16 +212,21 @@ final class GielinorIqPanel extends PluginPanel {
     private void fieldsEnabled(boolean yes) {
         for(JTextField f:new JTextField[]{name,target,saved,rate}) f.setEnabled(yes);
         saveButton.setEnabled(yes); cashButton.setEnabled(yes && current!=null && current.bank!=null);
+        returnEconomy.setEnabled(yes);
+        for(JButton button:taskButtons) button.setEnabled(yes);
         planChoice.setEnabled(yes); conditionChoice.setEnabled(yes); confirmed.setEnabled(yes && current!=null); if(yes) syncConfirmation(); advisors.setControls(yes && current!=null);
     }
     void showOffline(String message) {
         account=null; current=null; activeGoal=null; paused=false; confirmations=Set.of(); syncConfirmation(); advisors.clear(message); focus.clear(message); economy.clear(message);
         accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
+        startHint.setText("Log in to use the planners.");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message))); overviewText=bankText=skillsText=planText="";
         editFields(null); fieldsEnabled(false); goalView(null);
+        showSection(Section.HOME);
     }
     void pause(String message) {
         paused=true; current=null;
+        startHint.setText("Waiting for connection...");
         accountLabel.setText("<html>"+esc(message)+"</html>"); accountLabel.setToolTipText(message); status.setText(" ");
         overview.setText(html(esc(message))); bankView.setText(html(esc(message))); skills.setText(html(esc(message))); roadmap.setText(html(esc(message)));
         overviewText=bankText=skillsText=planText="";
@@ -197,15 +282,16 @@ final class GielinorIqPanel extends PluginPanel {
         if(!Objects.equals(account,hash)) return;
         if(paused) { paused=false; editFields(activeGoal); goalView(activeGoal); }
         current=data; confirmations=data.confirmations; syncConfirmation(); fieldsEnabled(true); advisors.update(data); refreshFocus(); refreshEconomy();
+        startHint.setText(data.bank==null?"<html>First, open your bank in-game.</html>":"<html>Bank captured. Choose a task below.</html>");
         accountLabel.setText(data.name==null?"Logged in":"<html>"+esc(data.name)+"</html>"); accountLabel.setToolTipText(data.name);
         status.setText(warning.isEmpty()?"<html>Read-only · local data</html>":"<html>"+warning+"</html>");
-        StringBuilder home=new StringBuilder(section("ACCOUNT INTELLIGENCE"))
-            .append(accountProgress(data))
-            .append(section("RECOMMENDED PRIORITIES"));
+        StringBuilder home=new StringBuilder(section("RECOMMENDED PRIORITIES"));
         java.util.List<AccountIntelligence.Priority> priorities=AccountIntelligence.priorities(data,data.membersWorld);
-        if(priorities.isEmpty()) home.append(sub("No verified opportunities in the current planner. Check Plan and Focus."));
+        if(priorities.isEmpty()) home.append(sub("No verified opportunities in the current planner. Try Next steps or Quests & unlocks."));
         for(AccountIntelligence.Priority p:priorities) home.append("<table width='100%' bgcolor='#24262a' cellpadding='5' cellspacing='0'><tr><td><b>"+esc(p.title)+"</b><br>"+sub(p.reason)+"</td></tr></table>");
         home.append("<p>").append(sub("Planning suggestions, not eligibility or training-time estimates.")).append("</p>")
+            .append(section("ACCOUNT INTELLIGENCE"))
+            .append(accountProgress(data))
             .append(section("ACCOUNT OVERVIEW"))
             .append(metric("Total level",Planner.gp(data.totalLevel())))
             .append(metric("Session XP","+"+Planner.gp(data.sessionXp)))
@@ -246,10 +332,10 @@ final class GielinorIqPanel extends PluginPanel {
         renderPlan();
     }
     private void refreshEconomy() {
-        if(current!=null && tabs.getSelectedComponent()==economy) economy.update(current,activeGoal,advisors.selfSelected());
+        if(current!=null && selectedSection()==Section.ECONOMY) economy.update(current,activeGoal,advisors.selfSelected());
     }
     private void refreshFocus() {
-        if(current!=null && tabs.getSelectedComponent()==focus) focus.update(current,activeGoal,confirmations);
+        if(current!=null && selectedSection()==Section.NEXT) focus.update(current,activeGoal,confirmations);
     }
     private void renderPlan() {
         if(current==null || planChoice.getSelectedItem()==null) return;
